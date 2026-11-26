@@ -24,7 +24,9 @@ export async function GET(request: Request) {
             searchParams.has("areaId") ||
             searchParams.has("search") ||
             searchParams.has("scope") ||
-            searchParams.has("validationStatus")
+            searchParams.has("validationStatus") ||
+            searchParams.has("halalGrade") ||
+            searchParams.has("minRating")
         ) {
             const limit = searchParams.get("limit")
                 ? Number(searchParams.get("limit"))
@@ -46,6 +48,10 @@ export async function GET(request: Request) {
             }
             const validationStatus =
                 searchParams.get("validationStatus") || undefined;
+            const halalGrade = searchParams.get("halalGrade") || undefined;
+            const minRating = searchParams.get("minRating")
+                ? Number(searchParams.get("minRating"))
+                : undefined;
 
             const result = await getPaginatedUmkms({
                 limit,
@@ -57,6 +63,8 @@ export async function GET(request: Request) {
                 search,
                 scope,
                 validationStatus,
+                halalGrade,
+                minRating,
             });
             return NextResponse.json(result, { status: 200 });
         }

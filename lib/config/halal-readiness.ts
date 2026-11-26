@@ -79,6 +79,54 @@ export const ACES_PILLAR_WEIGHTS: Record<AcesPillar, number> = {
     C: 0.15,
 };
 
+const FACILITY_TYPE_ALIASES: Record<string, FacilityType> = {
+    masjid: "MOSQUE",
+    mushola: "MOSQUE",
+    mushalla: "MOSQUE",
+    prayer: "MOSQUE",
+    religious: "MOSQUE",
+    ibadah: "MOSQUE",
+    tempat_ibadah: "MOSQUE",
+    restaurant: "RESTAURANT",
+    restoran: "RESTAURANT",
+    food: "RESTAURANT",
+    kuliner: "RESTAURANT",
+    dining: "RESTAURANT",
+    family: "FAMILY",
+    heritage: "FAMILY",
+    rekreasi: "FAMILY",
+    attraction: "FAMILY",
+    parking: "ACCESSIBILITY",
+    parkir: "ACCESSIBILITY",
+    transport: "ACCESSIBILITY",
+    accessibility: "ACCESSIBILITY",
+    amenity: "ACCESSIBILITY",
+    fasilitas: "ACCESSIBILITY",
+    akses: "ACCESSIBILITY",
+    toilet: "CLEANLINESS",
+    sanitasi: "CLEANLINESS",
+    cleanliness: "CLEANLINESS",
+    waste: "CLEANLINESS",
+    sustainability: "CLEANLINESS",
+    sertifikasi: "ADDITIONAL",
+    halal: "ADDITIONAL",
+    lodging: "ADDITIONAL",
+    hotel: "ADDITIONAL",
+    penginapan: "ADDITIONAL",
+};
+
+/** Maps free-form database facility types to the canonical ACES types. */
+export function normalizeFacilityType(
+    value: string | null | undefined,
+): FacilityType {
+    if (!value) return "ADDITIONAL";
+    const normalized = value.trim().toUpperCase();
+    if (FACILITY_TYPES.includes(normalized as FacilityType)) {
+        return normalized as FacilityType;
+    }
+    return FACILITY_TYPE_ALIASES[value.trim().toLowerCase()] ?? "ADDITIONAL";
+}
+
 export const FACILITY_TYPES: FacilityType[] = [
     "MOSQUE",
     "RESTAURANT",

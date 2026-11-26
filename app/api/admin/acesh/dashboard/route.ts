@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/lib/generated/prisma";
 import { getErrorMessage } from "@/lib/api-error";
 import { requireAdmin } from "@/lib/auth-guard";
 
@@ -18,7 +19,7 @@ export async function GET(request: Request) {
         const limit = Math.min(Number(searchParams.get("limit") ?? "20"), 100);
         const cursor = searchParams.get("cursor");
 
-        const destWhere: any = {};
+        const destWhere: Prisma.DestinationWhereInput = {};
         if (categoryId) destWhere.categoryId = categoryId;
         if (city) destWhere.city = { contains: city, mode: "insensitive" };
         if (search) destWhere.name = { contains: search, mode: "insensitive" };
@@ -48,6 +49,11 @@ export async function GET(request: Request) {
                         calculatedAt: true,
                     },
                 },
+                halalValidations: {
+                    take: 1,
+                    orderBy: { createdAt: "desc" },
+                    select: { id: true, status: true },
+                },
             },
             orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
             take: 1000,
@@ -55,7 +61,7 @@ export async function GET(request: Request) {
 
         // Apply acesh filters in-memory to include belum dinilai
         let filtered = allDests;
-        if (classification && CLASS_KEYS.includes(classification as any)) {
+        if (classification && CLASS_KEYS.includes(classification as (typeof CLASS_KEYS)[number])) {
             filtered = filtered.filter((d) => d.aceshAssessment?.classification === classification);
         } else if (siapFilter === "siap") {
             filtered = filtered.filter((d) => ["SANGAT_SIAP", "SIAP"].includes(d.aceshAssessment?.classification ?? ""));
@@ -134,6 +140,7 @@ export async function GET(request: Request) {
             classification: d.aceshAssessment?.classification ?? null,
             verificationStatus: d.aceshAssessment?.verificationStatus ?? null,
             calculatedAt: d.aceshAssessment?.calculatedAt ?? null,
+            validationId: d.halalValidations[0]?.id ?? null,
         }));
 
         return NextResponse.json({

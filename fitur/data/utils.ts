@@ -12,6 +12,9 @@ export interface DestinationCard {
     rating: number;
     reviewCount: number;
     halalScore: number | null;
+    aceshScore: number | null;
+    combinedScore: number;
+    isValidated: boolean;
     status: string;
     imageUrl: string | null;
     imageCaption: string | null;
@@ -33,12 +36,15 @@ export interface UmkmCard {
     hasCertification: boolean;
 }
 
-export interface ReviewCard {
+export interface TestimonialCard {
     id: string;
     userName: string;
     rating: number;
-    comment: string | null;
-    destinationName: string | null;
+    score: number;
+    comment: string;
+    destinationName: string;
+    destinationSlug: string;
+    destinationLocation: string;
 }
 
 export interface RouteIdea {
@@ -60,45 +66,9 @@ export function locationLabel(city?: string | null, province?: string | null) {
     return [city, province].filter(Boolean).join(", ") || "Wilayah belum diisi";
 }
 
-function safeImage(src?: string | null) {
-    if (!src) return null;
-    return src;
-}
-
 export function scoreLabel(score: number | null) {
     if (score == null) return "Belum Dinilai";
     if (score >= 80) return "A-Grade";
     if (score >= 60) return "B-Grade";
     return "C-Grade";
-}
-
-export function toDestinationCard(destination: {
-    id: string;
-    name: string;
-    slug: string;
-    city: string | null;
-    province: string | null;
-    status: string;
-    rating: number | null;
-    reviewCount: number | null;
-    halalScore: number | null;
-    category: { name: string } | null;
-    images: Array<{ imageUrl: string; caption?: string | null }>;
-}): DestinationCard {
-    return {
-        id: destination.id,
-        name: destination.name,
-        slug: destination.slug,
-        location: locationLabel(destination.city, destination.province),
-        category: destination.category?.name || "Destinasi",
-        rating: destination.rating || 0,
-        reviewCount: destination.reviewCount || 0,
-        halalScore:
-            destination.status === "APPROVED"
-                ? Math.round((destination.rating || 0) * 20)
-                : null,
-        status: destination.status,
-        imageUrl: safeImage(destination.images[0]?.imageUrl),
-        imageCaption: destination.images[0]?.caption ?? null,
-    };
 }

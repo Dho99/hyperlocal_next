@@ -70,8 +70,6 @@ export default function Navbar() {
                             size="md"
                             priority
                             // fixedDark
-                            width={2000}
-                            height={448}
                         />
                     </Link>
                 </div>

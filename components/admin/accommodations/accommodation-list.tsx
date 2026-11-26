@@ -47,6 +47,7 @@ const statusBadge: Record<string, { label: string; variant: "default" | "seconda
 
 export function AccommodationList() {
     const [search, setSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState("");
     const [selectedAccommodation, setSelectedAccommodation] = useState<Accommodation | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const router = useRouter();
@@ -55,8 +56,9 @@ export function AccommodationList() {
         () => ({
             scope: "admin",
             search: search || undefined,
+            validationStatus: statusFilter || undefined,
         }),
-        [search],
+        [search, statusFilter],
     );
 
     const {
@@ -97,6 +99,17 @@ export function AccommodationList() {
                         className="pl-10"
                     />
                 </div>
+                <select
+                    value={statusFilter}
+                    onChange={(event) => setStatusFilter(event.target.value)}
+                    className="h-10 rounded-md border border-border bg-background px-3 text-sm"
+                    aria-label="Filter status penginapan"
+                >
+                    <option value="">Semua Status</option>
+                    <option value="PENDING">Pending</option>
+                    <option value="APPROVED">Disetujui</option>
+                    <option value="REJECTED">Ditolak</option>
+                </select>
             </div>
 
             <div className="rounded-xl border border-border bg-card overflow-hidden">

@@ -38,7 +38,7 @@ export function VerifiedDestinations({ items }: VerifiedDestinationsProps) {
             <SectionHeading
                 action="Buka Listing"
                 actionHref="/destinasi"
-                eyebrow="Pilihan dengan skor kesiapan halal tertinggi."
+                eyebrow="Hanya destinasi yang sudah tervalidasi."
                 title="Destinasi Terverifikasi"
             />
             <motion.div
@@ -55,7 +55,12 @@ export function VerifiedDestinations({ items }: VerifiedDestinationsProps) {
                             className="relative block rounded-2xl border border-border/50 bg-card/70 backdrop-blur-md shadow-lg shadow-black/10 transition-all duration-300 hover:bg-card/90"
                             href={`/destinasi/${destination.slug}`}
                         >
-                            <HalalBadge score={destination.halalScore} />
+                            <HalalBadge
+                                score={
+                                    destination.aceshScore ??
+                                    destination.halalScore
+                                }
+                            />
                             <div className="relative aspect-[16/9] bg-muted rounded-t-2xl overflow-hidden">
                                 {destination.imageUrl ? (
                                     <Image
@@ -79,6 +84,17 @@ export function VerifiedDestinations({ items }: VerifiedDestinationsProps) {
                                     <MapPin className="size-4 shrink-0" />
                                     {destination.location}
                                 </p>
+                                <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3 text-xs font-semibold">
+                                    <span className="text-accent">
+                                        ACES-H{" "}
+                                        {destination.aceshScore != null
+                                            ? destination.aceshScore.toFixed(1)
+                                            : "-"}
+                                    </span>
+                                    <span className="text-amber-600">
+                                        {destination.rating.toFixed(1)} / 5
+                                    </span>
+                                </div>
                             </div>
                         </MotionLink>
                         <PhotoAttribution

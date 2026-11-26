@@ -1,11 +1,12 @@
 "use client";
 
 import { motion } from "framer-motion";
+import Link from "next/link";
 import { Star } from "lucide-react";
-import type { ReviewCard } from "@/fitur/data/utils";
+import type { TestimonialCard } from "@/fitur/data/utils";
 
 interface TestimonialsProps {
-    items: ReviewCard[];
+    items: TestimonialCard[];
 }
 
 const containerVariants = {
@@ -37,7 +38,8 @@ export function Testimonials({ items }: TestimonialsProps) {
                         Testimoni Traveller
                     </h2>
                     <p className="mt-3 text-base text-emerald-100">
-                        Ulasan terbaru dengan rating tertinggi dari database.
+                        Cerita nyata dari penilaian pengunjung di destinasi
+                        terverifikasi.
                     </p>
                 </motion.div>
 
@@ -56,32 +58,46 @@ export function Testimonials({ items }: TestimonialsProps) {
                         >
                             <div className="flex items-center gap-3">
                                 <div className="flex size-11 items-center justify-center rounded-full bg-emerald-700/40 font-bold text-white">
-                                    {review.userName[0]}
+                                    {review.userName.charAt(0).toUpperCase()}
                                 </div>
                                 <div>
                                     <p className="font-heading text-sm font-bold text-white">
                                         {review.userName}
                                     </p>
-                                    <div className="mt-1 flex text-amber-400">
-                                        {Array.from({
-                                            length: review.rating,
-                                        }).map((_, index) => (
-                                            <Star
-                                                className="size-3.5 fill-current"
-                                                key={index}
-                                            />
-                                        ))}
+                                    <div className="mt-1 flex items-center gap-2 text-amber-400">
+                                        <div className="flex">
+                                            {Array.from({
+                                                length: review.rating,
+                                            }).map((_, index) => (
+                                                <Star
+                                                    className="size-3.5 fill-current"
+                                                    key={index}
+                                                />
+                                            ))}
+                                        </div>
+                                        <span className="text-[11px] font-semibold text-emerald-200">
+                                            {review.score}/100
+                                        </span>
                                     </div>
                                 </div>
                             </div>
                             <p className="mt-5 line-clamp-4 text-sm italic leading-7 text-emerald-50">
                                 &quot;{review.comment}&quot;
                             </p>
-                            {review.destinationName && (
-                                <p className="mt-4 text-xs font-semibold text-emerald-300">
+                            <div className="mt-4 space-y-1">
+                                <Link
+                                    href={`/destinasi/${review.destinationSlug}`}
+                                    className="block text-xs font-semibold text-emerald-300 transition hover:text-white hover:underline"
+                                >
                                     {review.destinationName}
-                                </p>
-                            )}
+                                </Link>
+                                {review.destinationLocation !==
+                                    "Wilayah belum diisi" && (
+                                    <p className="text-[11px] text-emerald-200/80">
+                                        {review.destinationLocation}
+                                    </p>
+                                )}
+                            </div>
                         </motion.article>
                     ))}
                 </motion.div>

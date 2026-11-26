@@ -28,6 +28,8 @@ import { toast } from "sonner";
 import { MapPicker } from "@/components/maps";
 import { DEFAULT_CENTER } from "@/lib/maps/geo-utils";
 import { ImageDropzone } from "@/components/upload/image-dropzone";
+import { DocumentDropzone } from "@/components/upload/document-dropzone";
+import { isPdfDocumentUrl } from "@/lib/utils/pdf-document";
 import { getFacilities } from "@/lib/api/facility";
 import type { Facility } from "@/types/fasilitas";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -151,6 +153,15 @@ export function UmkmForm({ initialData, categories }: UmkmFormProps) {
             toast.error(
                 "Isi nomor sertifikat atau unggah bukti sertifikat halal",
             );
+            return;
+        }
+
+        if (
+            certification?.hasCertification &&
+            certification.documentUrl?.trim() &&
+            !isPdfDocumentUrl(certification.documentUrl)
+        ) {
+            toast.error("Bukti sertifikat harus berupa dokumen PDF");
             return;
         }
 
@@ -558,21 +569,18 @@ export function UmkmForm({ initialData, categories }: UmkmFormProps) {
                                                 </Button>
                                             </div>
                                         ) : (
-                                            <ImageDropzone
-                                                folder="validations"
-                                                multiple={false}
-                                                maxFiles={1}
-                                                onUploadComplete={(urls) =>
+                                            <DocumentDropzone
+                                                onUploadComplete={(url) =>
                                                     form.setValue(
                                                         "certification.documentUrl",
-                                                        urls[0] ?? "",
+                                                        url,
                                                     )
                                                 }
                                             />
                                         )}
                                         <p className="text-[10px] text-muted-foreground">
-                                            Unggah foto atau hasil pindai
-                                            sertifikat halal (maks. 5MB).
+                                            Unggah dokumen sertifikat halal dalam
+                                            format PDF (maks. 10MB).
                                         </p>
                                     </div>
 

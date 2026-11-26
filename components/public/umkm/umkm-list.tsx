@@ -30,9 +30,10 @@ interface ApiResponse {
 const categoryFilters = ["Restoran", "Street Food", "Kafe"];
 
 const halalGradeFilters = [
-    { label: "Halal Certified", key: "certified" },
-    { label: "Muslim Friendly", key: "friendly" },
-    { label: "Pork-Free", key: "pork-free" },
+    { label: "Bersertifikat Halal", key: "certified" },
+    { label: "Tervalidasi Halal", key: "friendly" },
+    { label: "Proses Sertifikasi", key: "pending" },
+    { label: "Belum Bersertifikat", key: "uncertified" },
 ];
 
 const ratingFilters = [
@@ -68,6 +69,7 @@ export function UmkmList({ initialSearch, initialCategory }: UmkmListProps) {
         initialCategory ? [initialCategory] : [],
     );
     const [selectedRating, setSelectedRating] = useState<number | null>(null);
+    const [selectedHalalGrades, setSelectedHalalGrades] = useState<string[]>([]);
     const [viewMode, setViewMode] = useState<"list" | "map">("list");
     const [favorited, setFavorited] = useState<Set<string>>(new Set());
 
@@ -78,6 +80,12 @@ export function UmkmList({ initialSearch, initialCategory }: UmkmListProps) {
             const params = new URLSearchParams();
             params.set("limit", "24");
             if (searchQuery) params.set("search", searchQuery);
+            if (selectedHalalGrades.length > 0) {
+                params.set("halalGrade", selectedHalalGrades.join(","));
+            }
+            if (selectedRating != null) {
+                params.set("minRating", String(selectedRating));
+            }
 
             const res = await fetch(`/api/umkms?${params.toString()}`);
             if (!res.ok) throw new Error("Gagal memuat data");
@@ -88,9 +96,10 @@ export function UmkmList({ initialSearch, initialCategory }: UmkmListProps) {
         } finally {
             setIsLoading(false);
         }
-    }, [searchQuery]);
+    }, [searchQuery, selectedHalalGrades, selectedRating]);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         fetchUmkms();
     }, [fetchUmkms]);
 
@@ -158,6 +167,7 @@ export function UmkmList({ initialSearch, initialCategory }: UmkmListProps) {
                                 onClick={() => {
                                     setSelectedCategories([]);
                                     setSelectedRating(null);
+                                    setSelectedHalalGrades([]);
                                     setSearchQuery("");
                                 }}
                                 className="text-sm text-accent hover:underline"
@@ -204,6 +214,19 @@ export function UmkmList({ initialSearch, initialCategory }: UmkmListProps) {
                                     >
                                         <input
                                             type="checkbox"
+                                            checked={selectedHalalGrades.includes(
+                                                filter.key,
+                                            )}
+                                            onChange={() =>
+                                                setSelectedHalalGrades((prev) =>
+                                                    prev.includes(filter.key)
+                                                        ? prev.filter(
+                                                              (key) =>
+                                                                  key !== filter.key,
+                                                          )
+                                                        : [...prev, filter.key],
+                                                )
+                                            }
                                             className="h-4 w-4 rounded border-border bg-muted text-accent focus:ring-accent"
                                         />
                                         <span className="text-sm text-foreground">
@@ -258,7 +281,11 @@ export function UmkmList({ initialSearch, initialCategory }: UmkmListProps) {
                             </div>
                         </div>
 
-                        <button                             className="w-full rounded-lg bg-accent py-2 text-sm font-medium text-white transition-opacity hover:opacity-90">
+                        <button
+                            type="button"
+                            onClick={() => void fetchUmkms()}
+                            className="w-full rounded-lg bg-accent py-2 text-sm font-medium text-white transition-opacity hover:opacity-90"
+                        >
                             Terapkan Filter
                         </button>
                     </div>

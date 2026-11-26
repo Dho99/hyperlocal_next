@@ -32,7 +32,7 @@ export function PopularSection({ items }: PopularSectionProps) {
                 <SectionHeading
                     action="Lihat Semua"
                     actionHref="/destinasi"
-                    eyebrow="Diurutkan dari jumlah ulasan, rating, dan pembaruan terbaru."
+                    eyebrow="Diurutkan dari skor ACES-H dan rating pengunjung."
                     title="Rekomendasi Terpopuler"
                 />
                 <EmptyState message="Belum ada destinasi approved untuk ditampilkan." />
@@ -48,7 +48,7 @@ export function PopularSection({ items }: PopularSectionProps) {
             <SectionHeading
                 action="Lihat Semua"
                 actionHref="/destinasi"
-                eyebrow="Diurutkan dari jumlah ulasan, rating, dan pembaruan terbaru."
+                eyebrow="Diurutkan dari skor ACES-H dan rating pengunjung."
                 title="Rekomendasi Terpopuler"
             />
             <motion.div

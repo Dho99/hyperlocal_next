@@ -53,6 +53,7 @@ interface UmkmListProps {
 export function UmkmList({ categories }: UmkmListProps) {
     const [search, setSearch] = useState("");
     const [categoryFilter, setCategoryFilter] = useState("all");
+    const [halalFilter, setHalalFilter] = useState("all");
     const [selectedUmkm, setSelectedUmkm] = useState<Umkm | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const router = useRouter();
@@ -62,8 +63,9 @@ export function UmkmList({ categories }: UmkmListProps) {
             scope: "admin",
             search: search || undefined,
             categoryId: categoryFilter === "all" ? undefined : categoryFilter,
+            halalGrade: halalFilter === "all" ? undefined : halalFilter,
         }),
-        [search, categoryFilter],
+        [search, categoryFilter, halalFilter],
     );
 
     const {
@@ -95,12 +97,24 @@ export function UmkmList({ categories }: UmkmListProps) {
 
     const getStatusBadge = (umkm: Umkm) => {
         const cert = umkm.certifications?.[0];
-        if (!cert)
+        if (!cert) {
+            if (umkm.validationStatus === "APPROVED") {
+                return (
+                    <Badge
+                        variant="success"
+                        className="text-[10px] font-bold gap-1"
+                    >
+                        <CheckCircle2 className="h-3 w-3" />
+                        Tervalidasi Halal
+                    </Badge>
+                );
+            }
             return (
                 <Badge variant="outline" className="text-[10px]">
-                    Belum Ada
+                    Belum Bersertifikat
                 </Badge>
             );
+        }
 
         switch (cert.status) {
             case "VALID":
@@ -184,14 +198,23 @@ export function UmkmList({ categories }: UmkmListProps) {
                         </select>
                         <select
                             className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                            defaultValue="all"
+                            value={halalFilter}
+                            onChange={(e) => setHalalFilter(e.target.value)}
+                            aria-label="Filter status kehalalan UMKM"
                         >
                             <option value="all">Semua Status Halal</option>
-                            <option value="VALID">Valid</option>
-                            <option value="PENDING">Pending</option>
-                            <option value="EXPIRED">Kedaluwarsa</option>
+                            <option value="certified">Bersertifikat Halal</option>
+                            <option value="friendly">Tervalidasi Halal</option>
+                            <option value="pending">Proses Sertifikasi</option>
+                            <option value="uncertified">Belum Bersertifikat</option>
                         </select>
                     </div>
+                    <p className="mt-3 text-xs text-muted-foreground">
+                        Bersertifikat = sertifikat halal berstatus VALID. Tervalidasi
+                        = disetujui admin tanpa sertifikat VALID. Proses = sertifikat
+                        masih PENDING. Belum bersertifikat = tidak memiliki sertifikat
+                        VALID/PENDING dan belum disetujui admin.
+                    </p>
                 </CardContent>
             </Card>
 

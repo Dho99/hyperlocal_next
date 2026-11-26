@@ -537,6 +537,39 @@ export default function PetaMapClient() {
                             });
                         })()}
                 </MapContainer>
+
+                {coverageAreas.length > 0 && (
+                    <div className="absolute right-4 top-4 z-[500] max-w-[230px] rounded-xl border border-border/70 bg-card/95 p-3 text-xs shadow-lg backdrop-blur-md">
+                        <p className="font-semibold text-foreground">
+                            Area cakupan data
+                        </p>
+                        <div className="mt-2 space-y-1.5">
+                            {coverageAreas.map((area) => (
+                                <div
+                                    key={area.id}
+                                    className="flex items-center gap-2"
+                                >
+                                    <span
+                                        className="size-2.5 shrink-0 rounded-sm border"
+                                        style={{
+                                            backgroundColor:
+                                                area.colorHex || "#047857",
+                                            borderColor:
+                                                area.colorHex || "#047857",
+                                        }}
+                                    />
+                                    <span className="text-muted-foreground">
+                                        {area.name}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                        <p className="mt-2 border-t border-border/60 pt-2 text-[10px] leading-4 text-muted-foreground">
+                            Warna menunjukkan batas wilayah data, bukan status
+                            bahaya.
+                        </p>
+                    </div>
+                )}
             </main>
         </div>
     );
