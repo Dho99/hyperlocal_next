@@ -229,7 +229,14 @@ export async function getPaginatedUmkms(
                 skip,
                 cursor: cursor ? { id: cursor } : undefined,
                 where: {
-                    category: { type: "UMKM" },
+                    ...((!params.categoryId &&
+                        (!params.categorySlug ||
+                            params.categorySlug === "Semua")) && {
+                        OR: [
+                            { category: { type: "UMKM" } },
+                            { categoryId: null },
+                        ],
+                    }),
                     ...(params.categoryId && { categoryId: params.categoryId }),
                     ...(params.categorySlug && params.categorySlug !== "Semua" && {
                         category: { slug: params.categorySlug },

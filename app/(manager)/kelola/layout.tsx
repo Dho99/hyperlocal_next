@@ -2,6 +2,7 @@ import Link from "next/link";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
+import { prisma } from "@/lib/prisma";
 import { BrandLogo } from "@/components/ui/brand-logo";
 
 const MANAGER_LINKS = [
@@ -26,6 +27,14 @@ export default async function ManagerLayout({
     const session = await auth.api.getSession({ headers: await headers() });
     if (!session?.user) redirect("/halal");
     if (session.user.role !== "manager" && session.user.role !== "admin") {
+        redirect("/unauthorized");
+    }
+
+    const currentUser = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { banned: true },
+    });
+    if (currentUser?.banned) {
         redirect("/unauthorized");
     }
 

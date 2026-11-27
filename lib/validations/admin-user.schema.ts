@@ -31,20 +31,12 @@ export const adminUserSchema = z
         }
     });
 
-export const adminUserUpdateSchema = z
-    .object({
-        role: z.enum(["user", "manager", "admin"]).optional(),
-        managerType: z.enum(MANAGER_TYPES).optional().nullable(),
-        banned: z.boolean().optional(),
-    })
-    .superRefine((value, ctx) => {
-        if (value.role === "manager" && !value.managerType) {
-            ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                path: ["managerType"],
-                message: "Tipe pengelola wajib dipilih",
-            });
-        }
-    });
+export const adminUserUpdateSchema = z.object({
+    name: z.string().trim().min(2, "Nama minimal 2 karakter").max(120).optional(),
+    email: z.string().trim().email("Email tidak valid").optional(),
+    role: z.enum(["user", "manager", "admin"]).optional(),
+    managerType: z.enum(MANAGER_TYPES).optional().nullable(),
+    banned: z.boolean().optional(),
+});
 
 export type AdminUserInput = z.infer<typeof adminUserSchema>;
