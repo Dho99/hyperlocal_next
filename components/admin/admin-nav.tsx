@@ -21,6 +21,7 @@ import {
     FileDown,
     FileUp,
     Star,
+    Users,
 } from "lucide-react";
 
 export const navItems = [
@@ -137,6 +138,11 @@ export const navItems = [
         title: "Pengaturan",
         href: "/settings",
         icon: Settings,
+    },
+    {
+        title: "Pengguna",
+        href: "/settings/users",
+        icon: Users,
     },
 ];
 

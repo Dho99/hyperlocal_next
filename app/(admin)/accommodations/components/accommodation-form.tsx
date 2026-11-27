@@ -39,9 +39,10 @@ import type { Facility } from "@/types/fasilitas";
 
 interface AccommodationFormProps {
     initialData?: Accommodation;
+    redirectTo?: string;
 }
 
-export function AccommodationForm({ initialData }: AccommodationFormProps) {
+export function AccommodationForm({ initialData, redirectTo }: AccommodationFormProps) {
     const [isPending, startTransition] = useTransition();
     const [masterFacilities, setMasterFacilities] = useState<Facility[]>([]);
     const router = useRouter();
@@ -79,7 +80,7 @@ export function AccommodationForm({ initialData }: AccommodationFormProps) {
                     await createAccommodation(values);
                     toast.success("Penginapan berhasil ditambahkan");
                 }
-                router.push("/accommodations");
+                router.push(redirectTo ?? "/accommodations");
                 router.refresh();
             } catch (err) {
                 if (err instanceof AxiosError) {

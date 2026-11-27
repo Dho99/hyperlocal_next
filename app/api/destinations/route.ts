@@ -82,10 +82,21 @@ export async function POST(request: Request) {
             headers: await headers(),
         });
 
-        if (!session || session.user.role !== "admin") {
+        if (!session) {
             return NextResponse.json(
                 { error: "Unauthorized" },
                 { status: 401 },
+            );
+        }
+
+        const isAdmin = session.user.role === "admin";
+        const isDestinationManager =
+            session.user.role === "manager" &&
+            session.user.managerType === "DESTINATION";
+        if (!isAdmin && !isDestinationManager) {
+            return NextResponse.json(
+                { error: "Forbidden" },
+                { status: 403 },
             );
         }
 
@@ -115,6 +126,15 @@ export async function POST(request: Request) {
         }
 
         const destination = await createDestination(validated.data);
+        if (isDestinationManager) {
+            await prisma.destination.update({
+                where: { id: destination.id },
+                data: {
+                    managerId: session.user.id,
+                    status: "PENDING",
+                },
+            });
+        }
         return NextResponse.json({ data: destination }, { status: 201 });
     } catch (error: unknown) {
         if (error instanceof PhotoValidationError) {

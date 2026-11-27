@@ -31,6 +31,9 @@ export default async function proxy(request: NextRequest) {
                     new URL("/dashboard", request.url),
                 );
             }
+            if (session.user.role === "manager") {
+                return NextResponse.redirect(new URL("/kelola", request.url));
+            }
             return NextResponse.redirect(new URL("/", request.url));
         }
         return NextResponse.next();

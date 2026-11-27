@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { getPaginatedAccommodations, createAccommodation } from "@/lib/services/accommodation-service";
 import { accommodationSchema } from "@/lib/validations/accommodation.schema";
 import { getErrorMessage } from "@/lib/api-error";
+import { prisma } from "@/lib/prisma";
 
 export async function GET(request: Request) {
     try {
@@ -33,8 +34,16 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
     try {
         const session = await auth.api.getSession({ headers: await headers() });
-        if (!session?.user || session.user.role !== "admin") {
+        if (!session) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        }
+
+        const isAdmin = session.user.role === "admin";
+        const isAccommodationManager =
+            session.user.role === "manager" &&
+            session.user.managerType === "ACCOMMODATION";
+        if (!isAdmin && !isAccommodationManager) {
+            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         }
 
         const body = await request.json();
@@ -48,6 +57,15 @@ export async function POST(request: Request) {
         }
 
         const accommodation = await createAccommodation(parsed.data);
+        if (isAccommodationManager) {
+            await prisma.accommodation.update({
+                where: { id: accommodation.id },
+                data: {
+                    managerId: session.user.id,
+                    validationStatus: "PENDING",
+                },
+            });
+        }
         return NextResponse.json({ data: accommodation }, { status: 201 });
     } catch (error: unknown) {
         return NextResponse.json({ error: getErrorMessage(error) }, { status: 500 });

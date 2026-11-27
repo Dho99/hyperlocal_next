@@ -12,6 +12,12 @@ enum UserRole {
   admin
 }
 
+enum ManagerType {
+  DESTINATION
+  UMKM
+  ACCOMMODATION
+}
+
 enum CertificationStatus {
   PENDING
   VALID
@@ -91,6 +97,7 @@ model User {
   createdAt                DateTime                 @default(now())
   updatedAt                DateTime                 @updatedAt
   role                     String                   @default("user")
+  managerType              ManagerType?             @map("manager_type")
   banned                   Boolean?                 @default(false)
   banReason                String?
   banExpires               DateTime?
@@ -104,6 +111,9 @@ model User {
   itineraries              Itinerary[]
   reports                  Report[]
   surveyResponses          DestinationSurveyResponse[]
+  managedDestinations      Destination[]            @relation("DestinationManager")
+  managedUmkms             Umkm[]                   @relation("UmkmManager")
+  managedAccommodations    Accommodation[]          @relation("AccommodationManager")
 
   @@unique([email])
   @@map("user")
@@ -184,6 +194,7 @@ model Destination {
   id             String           @id @default(uuid())
   categoryId     String           @map("category_id")
   coverageAreaId String?          @map("coverage_area_id")
+  managerId      String?          @map("manager_id")
   name           String
   slug           String           @unique
   description    Json?
@@ -209,6 +220,7 @@ model Destination {
 
   category                   Category                   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   coverageArea               CoverageArea?              @relation(fields: [coverageAreaId], references: [id], onDelete: SetNull)
+  manager                    User?                      @relation("DestinationManager", fields: [managerId], references: [id], onDelete: SetNull)
   images                     DestinationImage[]
   reviews                    Review[]
   umkms                      Umkm[]
@@ -226,12 +238,14 @@ model Destination {
 
   @@index([categoryId])
   @@index([coverageAreaId])
+  @@index([managerId])
   @@index([externalId])
   @@map("destinations")
 }
 
 model Accommodation {
   id               String   @id @default(uuid())
+  managerId        String?  @map("manager_id")
   name             String
   slug             String   @unique
   description      Json?
@@ -259,8 +273,10 @@ model Accommodation {
   images     AccommodationImage[]
   reviews    Review[]
   facilities AccommodationHalalFacility[]
+  manager    User?                  @relation("AccommodationManager", fields: [managerId], references: [id], onDelete: SetNull)
 
   @@index([externalId])
+  @@index([managerId])
   @@map("accommodations")
 }
 
@@ -614,6 +630,7 @@ model Umkm {
   destinationId    String?  @map("destination_id")
   categoryId       String?  @map("category_id")
   coverageAreaId   String?  @map("coverage_area_id")
+  managerId        String?  @map("manager_id")
   name             String
   slug             String   @unique
   description      String?
@@ -639,6 +656,7 @@ model Umkm {
   destination         Destination?         @relation(fields: [destinationId], references: [id], onDelete: SetNull)
   category            Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   coverageArea        CoverageArea?        @relation(fields: [coverageAreaId], references: [id], onDelete: SetNull)
+  manager             User?                @relation("UmkmManager", fields: [managerId], references: [id], onDelete: SetNull)
   images              UmkmImage[]
   reviews             Review[]
   certifications      HalalCertification[]
@@ -647,6 +665,7 @@ model Umkm {
   @@index([destinationId])
   @@index([categoryId])
   @@index([coverageAreaId])
+  @@index([managerId])
   @@index([externalId])
   @@map("umkms")
 }

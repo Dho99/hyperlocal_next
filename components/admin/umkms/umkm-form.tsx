@@ -44,6 +44,7 @@ interface CoverageAreaOption {
 interface UmkmFormProps {
     initialData?: Umkm;
     categories: Category[];
+    redirectTo?: string;
 }
 
 function toDateInput(value?: Date | string | null) {
@@ -61,7 +62,7 @@ const CERTIFICATION_STATUS_OPTIONS = [
     { value: "REVOKED", label: "Dicabut" },
 ] as const;
 
-export function UmkmForm({ initialData, categories }: UmkmFormProps) {
+export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps) {
     const [isPending, startTransition] = useTransition();
     const [destinations, setDestinations] = useState<Destination[]>([]);
     const [coverageAreas, setCoverageAreas] = useState<CoverageAreaOption[]>([]);
@@ -175,7 +176,7 @@ export function UmkmForm({ initialData, categories }: UmkmFormProps) {
                     toast.success("UMKM berhasil ditambahkan");
                 }
 
-                router.push("/umkms");
+                router.push(redirectTo ?? "/umkms");
                 router.refresh();
             } catch (err: unknown) {
                 toast.error(getApiErrorMessage(err));

@@ -87,10 +87,21 @@ export async function POST(request: Request) {
             headers: await headers(),
         });
 
-        if (!session || session.user.role !== "admin") {
+        if (!session) {
             return NextResponse.json(
                 { error: "Unauthorized" },
                 { status: 401 },
+            );
+        }
+
+        const isAdmin = session.user.role === "admin";
+        const isUmkmManager =
+            session.user.role === "manager" &&
+            session.user.managerType === "UMKM";
+        if (!isAdmin && !isUmkmManager) {
+            return NextResponse.json(
+                { error: "Forbidden" },
+                { status: 403 },
             );
         }
 
@@ -120,6 +131,15 @@ export async function POST(request: Request) {
         }
 
         const umkm = await createUmkm(validated.data);
+        if (isUmkmManager) {
+            await prisma.umkm.update({
+                where: { id: umkm.id },
+                data: {
+                    managerId: session.user.id,
+                    validationStatus: "PENDING",
+                },
+            });
+        }
         return NextResponse.json({ data: umkm }, { status: 201 });
     } catch (error: unknown) {
         if (
