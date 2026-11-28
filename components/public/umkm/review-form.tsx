@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import {
-    Star,
     MapPin,
     ImagePlus,
     AlertTriangle,
@@ -12,6 +11,11 @@ import {
     Store,
     Loader2,
 } from "lucide-react";
+import { StarRatingInput } from "@/components/ui/star-rating";
+import {
+    SATISFACTION_DESCRIPTIONS,
+    SATISFACTION_LABELS,
+} from "@/lib/config/acesh-labels";
 import type { Umkm } from "@/types/umkm";
 
 interface ReviewFormProps {
@@ -21,7 +25,6 @@ interface ReviewFormProps {
 export function ReviewForm({ umkm }: ReviewFormProps) {
     const router = useRouter();
     const [rating, setRating] = useState(0);
-    const [hoverRating, setHoverRating] = useState(0);
     const [comment, setComment] = useState("");
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
@@ -111,30 +114,19 @@ export function ReviewForm({ umkm }: ReviewFormProps) {
                         <label className="mb-2 block text-sm text-muted-foreground">
                             Bagaimana pengalaman Anda secara keseluruhan?
                         </label>
-                        <div className="flex gap-1">
-                            {[1, 2, 3, 4, 5].map((star) => {
-                                const filled = star <= (hoverRating || rating);
-                                return (
-                                    <button
-                                        key={star}
-                                        type="button"
-                                        onClick={() => setRating(star)}
-                                        onMouseEnter={() => setHoverRating(star)}
-                                        onMouseLeave={() => setHoverRating(0)}
-                                        className={`transition-colors ${
-                                            filled ? "text-amber-500" : "text-gray-200"
-                                        } hover:text-amber-500`}
-                                    >
-                                        <Star
-                                            size={32}
-                                            className={
-                                                filled ? "fill-current" : ""
-                                            }
-                                        />
-                                    </button>
-                                );
-                            })}
-                        </div>
+                        <StarRatingInput
+                            value={rating || null}
+                            onChange={setRating}
+                            size="lg"
+                            labels={SATISFACTION_LABELS}
+                            descriptions={SATISFACTION_DESCRIPTIONS}
+                            ariaLabel="Rating pengalaman UMKM"
+                        />
+                        <p className="mt-1 min-h-4 text-xs text-muted-foreground">
+                            {rating > 0
+                                ? `${SATISFACTION_LABELS[rating]}: ${SATISFACTION_DESCRIPTIONS[rating]}`
+                                : "Pilih satu sampai lima bintang."}
+                        </p>
                     </div>
 
                     <div>

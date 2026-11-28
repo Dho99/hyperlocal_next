@@ -86,14 +86,62 @@ export const CLASSIFICATION_STYLES: Record<string, string> = {
     SANGAT_SIAP: "bg-emerald-100 text-emerald-800",
 };
 
-/** Indicator value (0–4) to human readable Indonesian label. */
-export const VALUE_LABELS: Record<number, string> = {
-    0: "Tidak tersedia",
-    1: "Sangat rendah",
-    2: "Cukup",
-    3: "Baik",
-    4: "Sangat baik",
+/** Satisfaction labels for the five ACESH star levels (UI only). */
+export const SATISFACTION_LABELS: Record<number, string> = {
+    1: "Sangat tidak puas",
+    2: "Tidak puas",
+    3: "Cukup puas",
+    4: "Puas",
+    5: "Sangat puas",
 };
+
+export const SATISFACTION_DESCRIPTIONS: Record<number, string> = {
+    1: "Banyak masalah atau pengalaman jauh di bawah harapan.",
+    2: "Ada kekurangan penting yang mengganggu pengalaman berwisata.",
+    3: "Pengalaman cukup memenuhi kebutuhan atau ekspektasi, tetapi masih ada kekurangan yang dirasakan.",
+    4: "Pengalaman sesuai harapan dan berjalan baik; kalau ada kekurangan, paling hanya kekurangan kecil.",
+    5: "Pengalaman sangat baik, hampir tidak ada kekurangan berarti, dan melampaui ekspektasi.",
+};
+
+/** Convert both ends of the stored ACESH indicator scale to star values. */
+export function aceshValueToStars(value: number | null | undefined): number | null {
+    if (value == null) return null;
+    return Math.min(5, Math.max(1, Math.round(value) + 1));
+}
+
+/** Convert a selected star value (1-5) to the stored ACESH value (0-4). */
+export function starsToAceshValue(stars: number): number {
+    return Math.min(4, Math.max(0, Math.round(stars) - 1));
+}
+
+/** Confidence labels for the six ACESH evidence components (UI only). */
+export const CONFIDENCE_LABELS: Record<number, string> = {
+    1: "Sangat tidak yakin",
+    2: "Tidak yakin",
+    3: "Cukup yakin",
+    4: "Yakin",
+    5: "Sangat yakin",
+};
+
+export const CONFIDENCE_DESCRIPTIONS: Record<number, string> = {
+    1: "Bukti tidak tersedia atau tidak dapat dipercaya.",
+    2: "Bukti minim dan belum cukup untuk memverifikasi.",
+    3: "Bukti sebagian tersedia, tetapi masih perlu dilengkapi.",
+    4: "Bukti kuat dan sebagian besar dapat diverifikasi.",
+    5: "Bukti lengkap, terverifikasi, dan sangat dapat dipercaya.",
+};
+
+/** Convert the stored evidence confidence input (0-100) to the nearest star. */
+export function evidenceValueToStars(value: number | null | undefined): number | null {
+    if (value == null) return null;
+    const clamped = Math.min(100, Math.max(0, value));
+    return Math.min(5, Math.max(1, Math.round(clamped / 25) + 1));
+}
+
+/** Convert a selected confidence star (1-5) to the stored evidence value. */
+export function starsToEvidenceValue(stars: number): number {
+    return (Math.min(5, Math.max(1, Math.round(stars))) - 1) * 25;
+}
 
 /** Severity (gap) labels. */
 export const SEVERITY_LABELS: Record<string, string> = {

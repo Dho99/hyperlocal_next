@@ -394,8 +394,9 @@ export function PublicDestinationDetail({ id }: PublicDestinationDetailProps) {
                                         Penilaian Destinasi
                                     </h2>
                                     <p className="mt-1 text-sm text-muted-foreground">
-                                        Nilai setiap item model SAFAR ACES-H
-                                        untuk membantu traveller lain.
+                                        Beri bintang 1 sampai 5 pada setiap item
+                                        model SAFAR ACES-H untuk membantu
+                                        traveller lain.
                                         {surveySummary.count > 0 && (
                                             <>
                                                 {" "}

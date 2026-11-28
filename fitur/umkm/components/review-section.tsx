@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Star, MessageSquare } from "lucide-react";
+import { MessageSquare } from "lucide-react";
+import { StarRatingDisplay } from "@/components/ui/star-rating";
 import type { PublicReview } from "@/types/review";
 import { ScrollReveal } from "./scroll-reveal";
 
@@ -87,17 +88,10 @@ export function ReviewSection({ umkmId, initialReviews }: ReviewSectionProps) {
                                             </span>
                                         </div>
                                         <div className="mt-1 flex items-center gap-0.5">
-                                            {[1, 2, 3, 4, 5].map((s) => (
-                                                <Star
-                                                    key={s}
-                                                    size={14}
-                                                    className={
-                                                        s <= review.rating
-                                                            ? "fill-current text-amber-500"
-                                                            : "text-stone-200"
-                                                    }
-                                                />
-                                            ))}
+                                            <StarRatingDisplay
+                                                value={review.rating}
+                                                size="sm"
+                                            />
                                         </div>
                                     </div>
                                 </div>

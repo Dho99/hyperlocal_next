@@ -52,7 +52,7 @@ import {
 import {
     CLASSIFICATION_LABELS,
     GROUP_LABELS_ID,
-    VALUE_LABELS,
+    SATISFACTION_LABELS,
 } from "@/lib/config/acesh-labels";
 
 interface DestinationRatingSummary {
@@ -503,8 +503,12 @@ export function PenilaianList() {
                                                                 {score.code}
                                                             </span>
                                                             <span>
-                                                                {score.value}/4 ·{" "}
-                                                                {VALUE_LABELS[score.value]}
+                                                                {score.value + 1}/5 ·{" "}
+                                                                {
+                                                                    SATISFACTION_LABELS[
+                                                                        score.value + 1
+                                                                    ]
+                                                                }
                                                             </span>
                                                         </p>
                                                     ))}
