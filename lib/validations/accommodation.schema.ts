@@ -2,6 +2,7 @@ import { z } from "@/lib/zod";
 
 export const accommodationSchema = z.object({
     name: z.string().min(2, "Nama penginapan minimal 2 karakter"),
+    destinationId: z.string().uuid("Destinasi tidak valid").optional().nullable(),
     slug: z
         .string()
         .min(2, "Slug minimal 2 karakter")

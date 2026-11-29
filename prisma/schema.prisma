@@ -224,6 +224,7 @@ model Destination {
   images                     DestinationImage[]
   reviews                    Review[]
   umkms                      Umkm[]
+  accommodations             Accommodation[]
   destinationHalalFacilities DestinationHalalFacility[]
   halalValidations           HalalValidation[]
   interactions               DestinationInteraction[]
@@ -246,6 +247,7 @@ model Destination {
 model Accommodation {
   id               String   @id @default(uuid())
   managerId        String?  @map("manager_id")
+  destinationId    String?  @map("destination_id")
   name             String
   slug             String   @unique
   description      Json?
@@ -274,9 +276,11 @@ model Accommodation {
   reviews    Review[]
   facilities AccommodationHalalFacility[]
   manager    User?                  @relation("AccommodationManager", fields: [managerId], references: [id], onDelete: SetNull)
+  destination Destination?          @relation(fields: [destinationId], references: [id], onDelete: SetNull)
 
   @@index([externalId])
   @@index([managerId])
+  @@index([destinationId])
   @@map("accommodations")
 }
 

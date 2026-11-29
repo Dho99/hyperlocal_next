@@ -262,11 +262,34 @@ export function PublicDestinationDetail({ id }: PublicDestinationDetailProps) {
             destination.longitude == null
         )
             return null;
+        const destinationLat = Number(destination.latitude);
+        const destinationLng = Number(destination.longitude);
+        const accommodations = (destination.accommodations ?? [])
+            .filter(
+                (accommodation) =>
+                    accommodation.latitude != null &&
+                    accommodation.longitude != null,
+            )
+            .map((accommodation) => ({
+                id: accommodation.id,
+                name: accommodation.name,
+                slug: accommodation.slug,
+                latitude: accommodation.latitude!,
+                longitude: accommodation.longitude!,
+                distanceKm: haversineDistance(
+                    destinationLat,
+                    destinationLng,
+                    accommodation.latitude!,
+                    accommodation.longitude!,
+                ),
+            }))
+            .sort((a, b) => a.distanceKm - b.distanceKm);
+
         return {
             id: destination.id,
             name: destination.name,
-            latitude: Number(destination.latitude),
-            longitude: Number(destination.longitude),
+            latitude: destinationLat,
+            longitude: destinationLng,
             facilities: (destination.destinationHalalFacilities ?? [])
                 .filter((f) => f.latitude != null && f.longitude != null)
                 .map((f) => ({
@@ -276,8 +299,23 @@ export function PublicDestinationDetail({ id }: PublicDestinationDetailProps) {
                     latitude: f.latitude!,
                     longitude: f.longitude!,
                 })),
+            umkms: nearbyUmkms
+                .filter(
+                    (umkm) =>
+                        umkm.latitude != null && umkm.longitude != null,
+                )
+                .map((umkm) => ({
+                    id: umkm.id,
+                    name: umkm.name,
+                    slug: umkm.slug,
+                    latitude: umkm.latitude!,
+                    longitude: umkm.longitude!,
+                    distanceKm: umkm.distance ?? 0,
+                    category: umkm.category?.name ?? null,
+                })),
+            accommodations,
         };
-    }, [destination]);
+    }, [destination, nearbyUmkms]);
 
     const trackInteraction = useCallback(
         (type: "SAVE" | "SHARE" | "ROUTE" | "CLICK") => {

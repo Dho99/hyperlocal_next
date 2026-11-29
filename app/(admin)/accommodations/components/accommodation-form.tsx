@@ -7,6 +7,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { accommodationSchema } from "@/lib/validations/accommodation.schema";
 import type { Accommodation, AccommodationFormValues } from "@/types/accommodation";
 import { createAccommodation, updateAccommodation } from "@/lib/api/accommodation";
+import { getDestinationOptions } from "@/lib/api/destination";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { getFacilities } from "@/lib/api/facility";
 import { Button } from "@/components/ui/button";
@@ -34,8 +35,16 @@ import {
     FormMessage,
 } from "@/components/ui/form";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import Image from "next/image";
 import type { Facility } from "@/types/fasilitas";
+import type { Destination } from "@/types/destination";
 
 interface AccommodationFormProps {
     initialData?: Accommodation;
@@ -45,10 +54,16 @@ interface AccommodationFormProps {
 export function AccommodationForm({ initialData, redirectTo }: AccommodationFormProps) {
     const [isPending, startTransition] = useTransition();
     const [masterFacilities, setMasterFacilities] = useState<Facility[]>([]);
+    const [destinationOptions, setDestinationOptions] = useState<
+        Array<Pick<Destination, "id" | "name" | "slug">>
+    >([]);
     const router = useRouter();
 
     useEffect(() => {
         getFacilities().then(setMasterFacilities).catch(() => toast.error("Gagal memuat data fasilitas"));
+        getDestinationOptions()
+            .then(setDestinationOptions)
+            .catch(() => toast.error("Gagal memuat daftar destinasi"));
     }, []);
 
     const form = useForm<AccommodationFormValues>({
@@ -56,6 +71,7 @@ export function AccommodationForm({ initialData, redirectTo }: AccommodationForm
         defaultValues: {
             name: initialData?.name || "",
             slug: initialData?.slug || "",
+            destinationId: initialData?.destinationId ?? null,
             description: initialData?.description ?? null,
             address: initialData?.address || "",
             city: initialData?.city || "",
@@ -159,6 +175,47 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                                         <FormControl>
                                             <Input {...field} placeholder="nama-penginapan" />
                                         </FormControl>
+                                        <FormMessage />
+                                    </FormItem>
+                                )}
+                            />
+                            <FormField
+                                control={form.control}
+                                name="destinationId"
+                                render={({ field }) => (
+                                    <FormItem>
+                                        <FormLabel>Destinasi Terkait</FormLabel>
+                                        <Select
+                                            value={field.value ?? "none"}
+                                            onValueChange={(value) =>
+                                                field.onChange(
+                                                    value === "none" ? null : value,
+                                                )
+                                            }
+                                        >
+                                            <FormControl>
+                                                <SelectTrigger>
+                                                    <SelectValue placeholder="Pilih destinasi" />
+                                                </SelectTrigger>
+                                            </FormControl>
+                                            <SelectContent>
+                                                <SelectItem value="none">
+                                                    Tidak terhubung
+                                                </SelectItem>
+                                                {destinationOptions.map((destination) => (
+                                                    <SelectItem
+                                                        key={destination.id}
+                                                        value={destination.id}
+                                                    >
+                                                        {destination.name}
+                                                    </SelectItem>
+                                                ))}
+                                            </SelectContent>
+                                        </Select>
+                                        <p className="text-xs text-muted-foreground">
+                                            Penginapan akan muncul di peta destinasi
+                                            yang dipilih.
+                                        </p>
                                         <FormMessage />
                                     </FormItem>
                                 )}
