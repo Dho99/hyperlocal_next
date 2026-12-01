@@ -60,9 +60,14 @@ export default async function AiLogsPage({
                         <FilterSelect name="status" label="Status" value={status} options={STATUSES} />
                         <FilterSelect name="provider" label="Provider" value={provider} options={PROVIDERS} />
                         <Button type="submit" size="sm">Terapkan</Button>
-                        <a href="/settings/ai-logs" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
-                            Reset
-                        </a>
+                        <Button
+                            asChild
+                            variant="destructive"
+                            size="sm"
+                            className="bg-red-600 text-white hover:bg-red-700 dark:bg-red-600 dark:hover:bg-red-700"
+                        >
+                            <a href="/settings/ai-logs">Reset</a>
+                        </Button>
                     </form>
                 </CardContent>
             </Card>
