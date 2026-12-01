@@ -17,12 +17,16 @@ import { FaqSection } from "@/fitur/components/faq-section";
 import { CtaSection } from "@/fitur/components/cta-section";
 import { Footer } from "@/fitur/components/footer";
 
+export const revalidate = 300;
+
 export default async function Home() {
     const data = await getLandingData();
 
     return (
         <main className="min-h-screen">
             <HeroSection
+                initialDestinations={data.mapDestinations}
+                coverageBounds={data.coverageBounds}
                 stats={[
                     {
                         label: "Total Destinasi",
@@ -54,7 +58,7 @@ export default async function Home() {
                 validCertifications={data.stats.validCertifications}
                 approvedDestinations={data.stats.approvedDestinations}
             />
-            <Testimonials items={data.reviewCards} />
+            <Testimonials items={data.testimonialCards} />
             <FaqSection items={faqs} />
             <CtaSection
                 totalDestinations={data.stats.totalDestinations}

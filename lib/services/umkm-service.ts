@@ -160,10 +160,15 @@ export async function getPaginatedUmkms(
         areaId?: string;
         scope?: "admin" | "public";
         validationStatus?: string;
+        halalGrade?: string;
+        minRating?: number;
     },
 ) {
     const validationStatuses = params.validationStatus
         ? params.validationStatus.split(",").filter(Boolean)
+        : undefined;
+    const halalGrades = params.halalGrade
+        ? params.halalGrade.split(",").filter(Boolean)
         : undefined;
     const scopeOr = params.scope === "public"
         ? [{ coverageAreaId: null }, { coverageArea: { isActive: true } }]
@@ -190,12 +195,48 @@ export async function getPaginatedUmkms(
                 });
             }
 
+            if (halalGrades && halalGrades.length > 0) {
+                andConditions.push({
+                    OR: halalGrades.map((grade) => {
+                        if (grade === "certified") {
+                            return { certifications: { some: { status: "VALID" } } };
+                        }
+                        if (grade === "friendly") {
+                            return {
+                                validationStatus: "APPROVED",
+                                certifications: { none: { status: "VALID" } },
+                            };
+                        }
+                        if (grade === "pending") {
+                            return { certifications: { some: { status: "PENDING" } } };
+                        }
+                        return {
+                            validationStatus: { not: "APPROVED" },
+                            certifications: {
+                                none: { status: { in: ["VALID", "PENDING"] } },
+                            },
+                        };
+                    }),
+                });
+            }
+
+            if (params.minRating != null) {
+                andConditions.push({ rating: { gte: params.minRating } });
+            }
+
             const umkms = await prisma.umkm.findMany({
                 take,
                 skip,
                 cursor: cursor ? { id: cursor } : undefined,
                 where: {
-                    category: { type: "UMKM" },
+                    ...((!params.categoryId &&
+                        (!params.categorySlug ||
+                            params.categorySlug === "Semua")) && {
+                        OR: [
+                            { category: { type: "UMKM" } },
+                            { categoryId: null },
+                        ],
+                    }),
                     ...(params.categoryId && { categoryId: params.categoryId }),
                     ...(params.categorySlug && params.categorySlug !== "Semua" && {
                         category: { slug: params.categorySlug },

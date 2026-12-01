@@ -8,7 +8,6 @@ import MarkerClusterGroup from "react-leaflet-cluster";
 import { fixLeafletIcons } from "@/lib/maps/leaflet-fix";
 import { DEFAULT_CENTER, DEFAULT_ZOOM } from "@/lib/maps/geo-utils";
 import { type BoundsLiteral } from "@/lib/maps/coverage-bounds";
-import { useActiveCoverageAreas } from "@/hooks/use-active-coverage-areas";
 import type { DashboardMapDestination } from "@/types/map-viewer";
 import { getCategoryColor, createPinSvg } from "@/lib/config/map-categories";
 
@@ -138,14 +137,14 @@ function MapBoundsController({
 interface HeroMapClientProps {
     destinations: DashboardMapDestination[];
     onMarkerClick: (dest: DashboardMapDestination) => void;
+    bounds?: BoundsLiteral | null;
 }
 
 export default function HeroMapClient({
     destinations,
     onMarkerClick,
+    bounds = null,
 }: HeroMapClientProps) {
-    const { bounds } = useActiveCoverageAreas();
-
     const validDestinations = useMemo(
         () =>
             destinations.filter(
@@ -157,6 +156,17 @@ export default function HeroMapClient({
             ),
         [destinations],
     );
+
+    const pinIcons = useMemo(() => {
+        const icons = new Map<string, L.DivIcon>();
+        for (const destination of validDestinations) {
+            const key = destination.category || "Destinasi";
+            if (!icons.has(key)) {
+                icons.set(key, createPinIcon(destination.category));
+            }
+        }
+        return icons;
+    }, [validDestinations]);
 
     return (
         <div className="relative z-0 isolate h-full w-full">
@@ -176,7 +186,10 @@ export default function HeroMapClient({
                         <Marker
                             key={dest.id}
                             position={[dest.latitude, dest.longitude]}
-                            icon={createPinIcon(dest.category)}
+                            icon={
+                                pinIcons.get(dest.category || "Destinasi") ??
+                                createPinIcon(dest.category)
+                            }
                             eventHandlers={{
                                 click: () => onMarkerClick(dest),
                             }}

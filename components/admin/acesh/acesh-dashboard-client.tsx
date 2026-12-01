@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo } from "react";
+import { useCallback, useEffect, useState, useMemo } from "react";
 import {
   Card,
   CardContent,
@@ -27,11 +27,8 @@ import {
   TrendingUp,
   Eye,
   BarChart3,
-  MapPin,
   Activity,
-  ShieldCheck,
 } from "lucide-react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 
@@ -69,6 +66,7 @@ type Item = {
   hyperlocalScore: number | null;
   evidenceConfidenceScore: number | null;
   evidenceFactor: number | null;
+  validationId: string | null;
 };
 
 const CLASS_BADGE: Record<string, string> = {
@@ -105,7 +103,7 @@ export function AceshDashboardClient() {
     return p.toString();
   }, [siapFilter, verifFilter, debounced]);
 
-  async function fetchData(cursor?: string | null) {
+  const fetchData = useCallback(async (cursor?: string | null) => {
     setLoading(true);
     setError(null);
     try {
@@ -119,17 +117,17 @@ export function AceshDashboardClient() {
         else setItems(json.data.items);
         setNextCursor(json.data.nextCursor);
       }
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Gagal memuat data");
     } finally {
       setLoading(false);
     }
-  }
+  }, [query]);
 
   useEffect(() => {
-    fetchData(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void fetchData(null);
+  }, [fetchData]);
 
   const stats = [
     {
@@ -629,7 +627,11 @@ export function AceshDashboardClient() {
                           size="icon"
                           className="text-[#047857]"
                           onClick={() =>
-                            router.push(`/validasi/destinasi/${it.destinationId}`)
+                            router.push(
+                              it.validationId
+                                ? `/validasi/destinasi/${it.validationId}`
+                                : `/destinations/${it.destinationId}`,
+                            )
                           }
                         >
                           <Eye className="h-5 w-5" />

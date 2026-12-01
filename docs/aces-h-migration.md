@@ -17,8 +17,8 @@ npx prisma migrate deploy
 npx prisma generate
 
 # 4. Seed katalog + konfigurasi + demo assessment (opsional)
-npm run seed:tourism        # CSV + katalog + config + demo ACES-H + akomodasi
-npm run seed:acesh-config   # hanya konfigurasi 3 lapisan (create-if-missing)
+npm run seed -- --skip-base  # CSV + katalog + config + demo ACES-H + akomodasi
+npm run seed                 # semua tahap, termasuk reset base seed
 ```
 
 Catatan: `npx prisma migrate dev` tidak dapat berjalan non-interaktif di
@@ -31,8 +31,8 @@ Default resmi dibuat otomatis oleh:
 1. Migrasi `20261118091000_seed_acesh_scoring_defaults` — berlaku untuk semua
    environment yang menjalankan `migrate deploy` (termasuk Neon).
 2. `seedAceshScoringConfig()` — dipanggil dari `seedAceshCatalog()`
-   (`seed:tourism` / `acesh:sample`), atau langsung via
-   `npm run seed:acesh-config`.
+   (`npm run seed`), atau langsung via
+   `npx tsx scripts/seed-acesh-config.ts`.
 
 Keduanya *create-if-missing*: baris `acesh_scoring_configs` yang sudah ada
 tidak ditimpa, sehingga perubahan bobot dari halaman admin aman saat re-seed.
@@ -49,7 +49,7 @@ Setiap perhitungan menyimpan `weights_snapshot` di
 3. Konfigurasi ACES-H sudah terisi oleh migrasi; untuk seed demo lengkap
    (opsional):
    ```bash
-   npm run seed:tourism
+   npm run seed -- --skip-base
    ```
 4. Pastikan `OSRM_BASE_URL` dikosongkan bila tidak tersedia — sistem
    otomatis memakai estimasi haversine.

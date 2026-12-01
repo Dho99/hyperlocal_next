@@ -58,7 +58,7 @@ HANYA output JSON, tanpa markdown, tanpa penjelasan.`;
 
         try {
             const startedAt = Date.now();
-            const response = await aiClient.chat.completions.create({ model: "llama-3.1-8b-instant", response_format: { type: "json_object" }, max_tokens: 200, messages: [ { role: "system", content: systemPrompt }, { role: "user", content: tc.query } ] });
+            const response = await aiClient.chat.completions.create({ model: "openai/gpt-oss-120b", response_format: { type: "json_object" }, max_tokens: 200, messages: [ { role: "system", content: systemPrompt }, { role: "user", content: tc.query } ] });
 
             const jsonString = response.choices[0]?.message?.content;
             if (!jsonString) throw new Error("AI returned empty response");
@@ -71,7 +71,7 @@ HANYA output JSON, tanpa markdown, tanpa penjelasan.`;
                 userQuery: tc.query,
                 intent: actual ?? "UNKNOWN",
                 provider: "groq",
-                model: "llama-3.1-8b-instant",
+                model: "openai/gpt-oss-120b",
                 status: "SUCCESS",
                 latencyMs: Date.now() - startedAt,
                 attemptCount: 1,
@@ -91,7 +91,7 @@ HANYA output JSON, tanpa markdown, tanpa penjelasan.`;
                 userQuery: tc.query,
                 intent: "UNKNOWN",
                 provider: "groq",
-                model: "llama-3.1-8b-instant",
+                model: "openai/gpt-oss-120b",
                 status: "ERROR",
                 attemptCount: 1,
                 isValid: false,

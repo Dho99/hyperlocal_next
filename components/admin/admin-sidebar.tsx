@@ -17,8 +17,6 @@ export function AdminSidebar() {
               size="lg"
               priority
               fixedDark
-              width={2000}
-              height={448}
             />
           </div>
         </div>

@@ -27,7 +27,7 @@
 | Util | `zod` 4.4.3, `axios` 1.16.1, `slugify` 1.6.9, `date-fns` 4.1.0, `csv-parser` 3.2.1, `exceljs` 4.4.0, `json2csv` 6.0.0-alpha.2 (dead), `jspdf` 4.2.1 + `jspdf-autotable` 5.0.8 / `pdfmake` 0.3.10 (unused) | Validasi + import/export |
 | Test | `vitest` 4.1.10, `@vitest/coverage-v8` 4.1.10, `tsx` 4.22.0 | `vitest.config.ts` `environment:node` |
 
-**Script `package.json`:** `dev` (`next dev`), `build` (`prisma generate && next build`), `start`, `lint`, `seed:tourism` (`tsx prisma/seed/seed.ts`), `seed:dev` (`tsx prisma/seed.ts`), `seed:acesh-config` (`tsx scripts/seed-acesh-config.ts`), `sync:images` / `sync:images:dry`, `acesh:sample` (`tsx scripts/acesh-sample-situ-gede.ts`), `import:data` (`tsx scripts/import/import-all.ts`), `test` / `test:acesh` / `test:integration` / `coverage`.
+**Script `package.json`:** `dev` (`next dev`), `build` (`prisma generate && next build`), `start`, `lint`, `seed` (`tsx scripts/seed-all.ts`, semua tahap seed), `sync:images` / `sync:images:dry`, `recalc:acesh` (`tsx scripts/recalc-acesh-all.ts`), `import:data` (`tsx scripts/import/import-all.ts`), `test` / `test:acesh` / `test:integration` / `coverage`.
 
 ## 3. Struktur Direktori & Routing
 
@@ -297,10 +297,10 @@ npm ci
 npx prisma generate
 npx prisma migrate deploy   # 18 migrasi; Neon: env DATABASE_URL
 npm run dev                 # :3000 — admin login via /halal → /dashboard
-npm run seed:dev            # seed generated; atau npm run seed:tourism / npm run import:data (archives/*.xlsx)
-npm run acesh:sample        # Situ Gede demo 58.2 BERKEMBANG
+npm run seed                # semua tahap seed (reset base + CSV + ACES-H + sample)
+npm run seed -- --skip-base # seed tanpa reset base
+npm run seed -- --dry-run   # cek urutan tanpa eksekusi
 npm run recalc:acesh        # hitung ulang ACES-H destinasi dengan survey (bukti komunitas)
-npm run seed:acesh-config   # default 3 lapisan ACES-H (create-if-missing)
 npm test                    # vitest; test:acesh / test:integration / coverage
 npm run sync:images:dry -- --limit=3 --dry-run  # cek Cloudinary tanpa tulis
 npm run build && npm start  # prod; Docker: docker build -t safar . && docker run -p 3000:3000

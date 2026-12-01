@@ -87,9 +87,18 @@ export interface Destination {
     categoryScores: JsonValue | null;
     createdAt: Date | string;
     updatedAt: Date | string;
+    distanceKm?: number;
     category?: Category | null;
     images?: DestinationImage[];
     destinationHalalFacilities?: DestinationHalalFacility[];
+    accommodations?: Array<{
+        id: string;
+        name: string;
+        slug: string;
+        latitude: number | null;
+        longitude: number | null;
+        validationStatus: string;
+    }>;
     umkms?: Array<{
         id: string;
         name: string;

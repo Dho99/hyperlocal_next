@@ -1,7 +1,5 @@
-export const dynamic = "force-dynamic";
-
 import type { Metadata } from "next";
-import { Geist, Geist_Mono, Inter, Montserrat } from "next/font/google";
+import { Inter, Montserrat } from "next/font/google";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { Toaster } from "sonner";
@@ -14,16 +12,6 @@ const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
 const montserrat = Montserrat({
     subsets: ["latin"],
     variable: "--font-heading",
-});
-
-const geistSans = Geist({
-    variable: "--font-geist-sans",
-    subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-    variable: "--font-geist-mono",
-    subsets: ["latin"],
 });
 
 export const metadata: Metadata = {
@@ -60,8 +48,6 @@ export default function RootLayout({
             className={cn(
                 "h-full",
                 "antialiased",
-                geistSans.variable,
-                geistMono.variable,
                 montserrat.variable,
                 inter.variable,
                 "font-sans",

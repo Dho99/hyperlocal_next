@@ -4,6 +4,13 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { StarRatingDisplay, StarRatingInput } from "@/components/ui/star-rating";
+import {
+    CONFIDENCE_DESCRIPTIONS,
+    CONFIDENCE_LABELS,
+    evidenceValueToStars,
+    starsToEvidenceValue,
+} from "@/lib/config/acesh-labels";
 import {
     Card,
     CardContent,
@@ -210,21 +217,42 @@ export function EvidencePanel({ destinationId, records, onChanged }: EvidencePan
                             </div>
                             <div>
                                 <label className="text-xs font-medium">
-                                    Skor Keandalan Sumber (0–100)
+                                    Keandalan Sumber
                                 </label>
-                                <Input
-                                    type="number"
-                                    min={0}
-                                    max={100}
-                                    placeholder="70"
-                                    value={form.sourceReliabilityScore}
-                                    onChange={(e) =>
+                                <StarRatingInput
+                                    value={
+                                        form.sourceReliabilityScore === ""
+                                            ? null
+                                            : evidenceValueToStars(
+                                                  Number(form.sourceReliabilityScore),
+                                              )
+                                    }
+                                    onChange={(stars) =>
                                         setForm((f) => ({
                                             ...f,
-                                            sourceReliabilityScore: e.target.value,
+                                            sourceReliabilityScore: String(
+                                                starsToEvidenceValue(stars),
+                                            ),
                                         }))
                                     }
+                                    size="sm"
+                                    labels={CONFIDENCE_LABELS}
+                                    descriptions={CONFIDENCE_DESCRIPTIONS}
+                                    ariaLabel="Keandalan sumber evidence"
                                 />
+                                <p className="mt-1 min-h-4 text-[10px] text-muted-foreground">
+                                    {form.sourceReliabilityScore === ""
+                                        ? "Belum dinilai"
+                                        : `${
+                                              CONFIDENCE_LABELS[
+                                                  evidenceValueToStars(
+                                                      Number(
+                                                          form.sourceReliabilityScore,
+                                                      ),
+                                                  ) ?? 1
+                                              ]
+                                          } · ${form.sourceReliabilityScore}/100`}
+                                </p>
                             </div>
                             <div>
                                 <label className="text-xs font-medium">URL Dokumen</label>
@@ -341,8 +369,24 @@ export function EvidencePanel({ destinationId, records, onChanged }: EvidencePan
                                             </span>
                                         )}
                                         {record.sourceReliabilityScore != null && (
-                                            <Badge variant="secondary">
-                                                Reliabilitas {record.sourceReliabilityScore}
+                                            <Badge
+                                                variant="secondary"
+                                                className="gap-1"
+                                            >
+                                                <StarRatingDisplay
+                                                    value={evidenceValueToStars(
+                                                        record.sourceReliabilityScore,
+                                                    )}
+                                                    size="sm"
+                                                />
+                                                {CONFIDENCE_LABELS[
+                                                    evidenceValueToStars(
+                                                        record.sourceReliabilityScore,
+                                                    ) ?? 1
+                                                ]}
+                                                {" · "}
+                                                {record.sourceReliabilityScore}
+                                                /100
                                             </Badge>
                                         )}
                                     </div>

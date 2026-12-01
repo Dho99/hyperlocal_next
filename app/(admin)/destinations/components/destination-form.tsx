@@ -55,11 +55,13 @@ import type { Facility } from "@/types/fasilitas";
 interface DestinationFormProps {
     initialData?: Destination;
     categories: Category[];
+    redirectTo?: string;
 }
 
 export function DestinationForm({
     initialData,
     categories,
+    redirectTo,
 }: DestinationFormProps) {
     const [isPending, startTransition] = useTransition();
     const router = useRouter();
@@ -172,7 +174,7 @@ export function DestinationForm({
                     toast.success("Destinasi berhasil ditambahkan");
                 }
 
-                router.push("/destinations");
+                router.push(redirectTo ?? "/destinations");
                 router.refresh();
             } catch (err) {
                 if (err instanceof AxiosError) {

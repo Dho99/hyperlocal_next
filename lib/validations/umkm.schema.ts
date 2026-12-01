@@ -1,4 +1,5 @@
 import { z } from "@/lib/zod";
+import { isPdfDocumentUrl } from "@/lib/utils/pdf-document";
 
 export const UMKM_CERTIFICATION_STATUSES = [
     "VALID",
@@ -11,16 +12,30 @@ export const UMKM_CERTIFICATION_STATUSES = [
  * Halal certification data attached to a UMKM. `hasCertification: false`
  * means the business has no certificate at all (status "Belum ada").
  */
-export const umkmCertificationSchema = z.object({
-    hasCertification: z.boolean(),
-    certificateNo: z.string().trim().max(120).optional().nullable(),
-    issuer: z.string().trim().max(150).optional().nullable(),
-    issuedAt: z.string().optional().nullable(),
-    expiredAt: z.string().optional().nullable(),
-    status: z.enum(UMKM_CERTIFICATION_STATUSES).optional(),
-    documentUrl: z.string().trim().optional().nullable(),
-    notes: z.string().trim().max(500).optional().nullable(),
-});
+export const umkmCertificationSchema = z
+    .object({
+        hasCertification: z.boolean(),
+        certificateNo: z.string().trim().max(120).optional().nullable(),
+        issuer: z.string().trim().max(150).optional().nullable(),
+        issuedAt: z.string().optional().nullable(),
+        expiredAt: z.string().optional().nullable(),
+        status: z.enum(UMKM_CERTIFICATION_STATUSES).optional(),
+        documentUrl: z.string().trim().optional().nullable(),
+        notes: z.string().trim().max(500).optional().nullable(),
+    })
+    .superRefine((value, ctx) => {
+        if (
+            value.hasCertification &&
+            value.documentUrl &&
+            !isPdfDocumentUrl(value.documentUrl)
+        ) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                path: ["documentUrl"],
+                message: "Bukti sertifikat harus berupa dokumen PDF",
+            });
+        }
+    });
 
 export type UmkmCertificationValues = z.infer<
     typeof umkmCertificationSchema

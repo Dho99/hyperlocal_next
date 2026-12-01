@@ -18,12 +18,12 @@ import {
 import {
     Dialog,
     DialogContent,
-    DialogHeader,
     DialogTitle,
     DialogDescription,
     DialogClose,
 } from "@/components/ui/dialog";
 import type { DashboardMapDestination } from "@/types/map-viewer";
+import type { BoundsLiteral } from "@/lib/maps/coverage-bounds";
 import { cn } from "@/lib/utils";
 import { HeroSearch } from "./hero-search";
 import { TopographicPattern } from "@/components/ui/topographic-pattern";
@@ -66,24 +66,29 @@ const statsItemVariants = {
 
 export function HeroSection({
     stats = defaultStats,
+    initialDestinations,
+    coverageBounds,
 }: {
     stats?: {
         label: string;
         value: string;
         icon: "map" | "utensils" | "shield";
     }[];
+    initialDestinations?: DashboardMapDestination[];
+    coverageBounds?: BoundsLiteral | null;
 }) {
     const router = useRouter();
     const [destinations, setDestinations] = useState<DashboardMapDestination[]>(
-        [],
+        initialDestinations ?? [],
     );
-    const [loading, setLoading] = useState(true);
+    const [loading, setLoading] = useState(!initialDestinations);
     const [error, setError] = useState<string | null>(null);
     const [selected, setSelected] = useState<DashboardMapDestination | null>(
         null,
     );
     const [dialogOpen, setDialogOpen] = useState(false);
     const [activeCategory, setActiveCategory] = useState<string | null>(null);
+    const [mapVisible, setMapVisible] = useState(false);
 
     const fetchMapData = useCallback(async () => {
         setLoading(true);
@@ -113,8 +118,30 @@ export function HeroSection({
     }, []);
 
     useEffect(() => {
+        if (initialDestinations) return;
         queueMicrotask(fetchMapData);
-    }, [fetchMapData]);
+    }, [fetchMapData, initialDestinations]);
+
+    useEffect(() => {
+        const windowWithIdle = window as Window & {
+            requestIdleCallback?: (
+                callback: () => void,
+                options?: { timeout: number },
+            ) => number;
+            cancelIdleCallback?: (handle: number) => void;
+        };
+
+        if (windowWithIdle.requestIdleCallback) {
+            const handle = windowWithIdle.requestIdleCallback(
+                () => setMapVisible(true),
+                { timeout: 1200 },
+            );
+            return () => windowWithIdle.cancelIdleCallback?.(handle);
+        }
+
+        const timeout = window.setTimeout(() => setMapVisible(true), 500);
+        return () => window.clearTimeout(timeout);
+    }, []);
 
     const availableCategories = useMemo(() => {
         const cats = new Set(
@@ -167,7 +194,7 @@ export function HeroSection({
             id="home"
         >
             <div className="absolute inset-0 z-0">
-                {loading ? (
+                {loading || !mapVisible ? (
                     <div className="h-full w-full bg-muted animate-pulse flex items-center justify-center">
                         <Loader2 className="h-8 w-8 animate-spin text-accent" />
                     </div>
@@ -175,6 +202,7 @@ export function HeroSection({
                     <HeroMapClient
                         destinations={filteredDestinations}
                         onMarkerClick={handleMarkerClick}
+                        bounds={coverageBounds ?? null}
                     />
                 )}
             </div>
@@ -184,7 +212,7 @@ export function HeroSection({
 
             <div className="relative z-10 pointer-events-none flex flex-col items-center justify-center h-full px-4 sm:px-6 lg:px-8">
                 <motion.div
-                    initial={{ opacity: 0, y: 30 }}
+                    initial={false}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.6 }}
                     className="pointer-events-auto mx-auto w-full max-w-4xl text-center"
@@ -247,7 +275,7 @@ export function HeroSection({
 
                 <motion.div
                     variants={statsContainerVariants}
-                    initial="hidden"
+                    initial={false}
                     animate="visible"
                     className="pointer-events-auto mt-10 grid w-full max-w-4xl gap-4 md:grid-cols-3"
                 >

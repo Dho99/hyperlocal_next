@@ -28,6 +28,8 @@ import { toast } from "sonner";
 import { MapPicker } from "@/components/maps";
 import { DEFAULT_CENTER } from "@/lib/maps/geo-utils";
 import { ImageDropzone } from "@/components/upload/image-dropzone";
+import { DocumentDropzone } from "@/components/upload/document-dropzone";
+import { isPdfDocumentUrl } from "@/lib/utils/pdf-document";
 import { getFacilities } from "@/lib/api/facility";
 import type { Facility } from "@/types/fasilitas";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -42,6 +44,7 @@ interface CoverageAreaOption {
 interface UmkmFormProps {
     initialData?: Umkm;
     categories: Category[];
+    redirectTo?: string;
 }
 
 function toDateInput(value?: Date | string | null) {
@@ -59,7 +62,7 @@ const CERTIFICATION_STATUS_OPTIONS = [
     { value: "REVOKED", label: "Dicabut" },
 ] as const;
 
-export function UmkmForm({ initialData, categories }: UmkmFormProps) {
+export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps) {
     const [isPending, startTransition] = useTransition();
     const [destinations, setDestinations] = useState<Destination[]>([]);
     const [coverageAreas, setCoverageAreas] = useState<CoverageAreaOption[]>([]);
@@ -154,6 +157,15 @@ export function UmkmForm({ initialData, categories }: UmkmFormProps) {
             return;
         }
 
+        if (
+            certification?.hasCertification &&
+            certification.documentUrl?.trim() &&
+            !isPdfDocumentUrl(certification.documentUrl)
+        ) {
+            toast.error("Bukti sertifikat harus berupa dokumen PDF");
+            return;
+        }
+
         startTransition(async () => {
             try {
                 if (initialData) {
@@ -164,7 +176,7 @@ export function UmkmForm({ initialData, categories }: UmkmFormProps) {
                     toast.success("UMKM berhasil ditambahkan");
                 }
 
-                router.push("/umkms");
+                router.push(redirectTo ?? "/umkms");
                 router.refresh();
             } catch (err: unknown) {
                 toast.error(getApiErrorMessage(err));
@@ -558,21 +570,18 @@ export function UmkmForm({ initialData, categories }: UmkmFormProps) {
                                                 </Button>
                                             </div>
                                         ) : (
-                                            <ImageDropzone
-                                                folder="validations"
-                                                multiple={false}
-                                                maxFiles={1}
-                                                onUploadComplete={(urls) =>
+                                            <DocumentDropzone
+                                                onUploadComplete={(url) =>
                                                     form.setValue(
                                                         "certification.documentUrl",
-                                                        urls[0] ?? "",
+                                                        url,
                                                     )
                                                 }
                                             />
                                         )}
                                         <p className="text-[10px] text-muted-foreground">
-                                            Unggah foto atau hasil pindai
-                                            sertifikat halal (maks. 5MB).
+                                            Unggah dokumen sertifikat halal dalam
+                                            format PDF (maks. 10MB).
                                         </p>
                                     </div>
 

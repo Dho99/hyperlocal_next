@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/lib/generated/prisma";
 import type {
     CreateFacilityInput,
     UpdateFacilityInput,
@@ -17,22 +18,28 @@ export async function getFacilities() {
 }
 
 export async function getPaginatedFacilities(
-    params: CursorPaginationParams & { search?: string },
+    params: CursorPaginationParams & { search?: string; facilityType?: string },
 ) {
     return withCursorPagination(
         async (take, cursor, skip) => {
+            const andConditions: Prisma.HalalFacilityWhereInput[] = [];
+            if (params.search) {
+                andConditions.push({
+                    name: {
+                        contains: params.search,
+                        mode: "insensitive",
+                    },
+                });
+            }
+            if (params.facilityType) {
+                andConditions.push({ facilityType: params.facilityType });
+            }
+
             return await prisma.halalFacility.findMany({
                 take,
                 skip,
                 cursor: cursor ? { id: cursor } : undefined,
-                where: params.search
-                    ? {
-                          name: {
-                              contains: params.search,
-                              mode: "insensitive",
-                          },
-                      }
-                    : undefined,
+                where: andConditions.length > 0 ? { AND: andConditions } : undefined,
                 orderBy: [{ updatedAt: "desc" }, { id: "desc" }],
             });
         },

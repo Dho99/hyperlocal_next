@@ -54,7 +54,11 @@ export async function PATCH(
 
         if (parsedCertification && !parsedCertification.success) {
             return NextResponse.json(
-                { success: false, message: "Data sertifikasi halal tidak valid" },
+                {
+                    success: false,
+                    message: "Data sertifikasi halal tidak valid",
+                    issues: parsedCertification.error.flatten(),
+                },
                 { status: 400 },
             );
         }

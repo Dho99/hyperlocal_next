@@ -32,6 +32,11 @@ export const auth = betterAuth({
                 defaultValue: "user",
                 input: false,
             },
+            managerType: {
+                type: "string",
+                required: false,
+                input: false,
+            },
         },
     },
     plugins: [

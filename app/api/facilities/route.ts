@@ -19,7 +19,8 @@ export async function GET(request: Request) {
         if (
             searchParams.has("limit") ||
             searchParams.has("cursor") ||
-            searchParams.has("search")
+            searchParams.has("search") ||
+            searchParams.has("facilityType")
         ) {
             const result = await getPaginatedFacilities({
                 limit: searchParams.get("limit")
@@ -27,6 +28,7 @@ export async function GET(request: Request) {
                     : undefined,
                 cursor: searchParams.get("cursor") || undefined,
                 search: searchParams.get("search") || undefined,
+                facilityType: searchParams.get("facilityType") || undefined,
             });
             return NextResponse.json(result, { status: 200 });
         }

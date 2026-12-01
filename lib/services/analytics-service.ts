@@ -7,6 +7,7 @@ import {
   TargetType,
 } from "@/lib/generated/prisma/client";
 import { subDays, startOfDay, startOfWeek, startOfMonth } from "date-fns";
+import { normalizeFacilityType } from "@/lib/config/halal-readiness";
 
 export async function trackInteraction(data: {
   destinationId: string;
@@ -627,11 +628,18 @@ export async function recalculateHalalReadiness() {
   const uniqueResults = results.filter((v, i, a) => a.findIndex(t => t.regionName === v.regionName && t.regionType === v.regionType) === i);
 
   for (const res of uniqueResults) {
-    await prisma.halalReadinessScore.upsert({
-      where: { id: (await prisma.halalReadinessScore.findFirst({ where: { regionName: res.regionName, regionType: res.regionType } }))?.id || 'new-id-' + Math.random() },
-      update: res,
-      create: res
+    const existing = await prisma.halalReadinessScore.findFirst({
+      where: { regionName: res.regionName, regionType: res.regionType },
+      select: { id: true },
     });
+    if (existing) {
+      await prisma.halalReadinessScore.update({
+        where: { id: existing.id },
+        data: res,
+      });
+    } else {
+      await prisma.halalReadinessScore.create({ data: res });
+    }
   }
 
   return uniqueResults;
@@ -661,8 +669,8 @@ async function calculateScore(name: string, type: "city" | "province") {
     const validUmkms = d.umkms.filter(u => u.certifications.some(c => c.status === "VALID")).length;
     totalFoodScore += validUmkms;
 
-    const worshipFacilities = d.destinationHalalFacilities.filter(f => 
-      ["mushola", "masjid", "tempat_ibadah"].includes(f.facility.facilityType?.toLowerCase() || "")
+    const worshipFacilities = d.destinationHalalFacilities.filter(
+      (f) => normalizeFacilityType(f.facility.facilityType) === "MOSQUE",
     ).length;
     totalWorshipScore += worshipFacilities;
   });

@@ -13,10 +13,8 @@ import {
     AlertCircle,
     Search,
 } from "lucide-react";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import type { Category } from "@/lib/generated/prisma";
-import type { Umkm } from "@/types/umkm";
 import { PhotoAttribution } from "@/components/ui/photo-attribution";
+import type { Umkm } from "@/types/umkm";
 
 function getHalalBadge(
     umkm: Umkm,
@@ -37,28 +35,50 @@ function getRatingDisplay(umkm: Umkm): number {
     return umkm.rating ?? umkm.reviewCount ?? 0;
 }
 
-interface CategoryApiResponse {
-    data: Category[];
-}
-
 interface UmkmApiResponse {
     data: Umkm[];
 }
 
-function UmkmTabsContent() {
+const halalFilters = [
+    {
+        value: "Semua",
+        label: "Semua Status",
+        description: "Tampilkan seluruh UMKM.",
+    },
+    {
+        value: "certified",
+        label: "Bersertifikat Halal",
+        description: "Memiliki sertifikat halal dengan status VALID.",
+    },
+    {
+        value: "friendly",
+        label: "Tervalidasi Halal",
+        description: "Sudah disetujui admin, tetapi belum punya sertifikat VALID.",
+    },
+    {
+        value: "pending",
+        label: "Proses Sertifikasi",
+        description: "Sertifikat halal masih berstatus PENDING.",
+    },
+    {
+        value: "uncertified",
+        label: "Belum Bersertifikat",
+        description: "Belum punya sertifikat dan belum disetujui admin.",
+    },
+];
+
+function UmkmContent() {
     const router = useRouter();
     const searchParams = useSearchParams();
 
-    const [categories, setCategories] = useState<Category[]>([]);
     const [umkms, setUmkms] = useState<Umkm[]>([]);
 
-    const [isLoadingCategories, setIsLoadingCategories] = useState(true);
     const [isLoadingUmkms, setIsLoadingUmkms] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    // Read initial active category and search from URL
-    const activeCategory = searchParams.get("category") || "Semua";
+    // Read initial halal filter and search from URL
     const activeSearch = searchParams.get("search") || "";
+    const activeHalal = searchParams.get("halal") || "Semua";
 
     const [keyword, setKeyword] = useState(activeSearch);
 
@@ -82,36 +102,19 @@ function UmkmTabsContent() {
         return () => clearTimeout(handler);
     }, [keyword, router, searchParams]);
 
-    // Fetch categories on mount
-    useEffect(() => {
-        async function fetchCategories() {
-            try {
-                const res = await fetch("/api/categories?type=UMKM");
-                if (!res.ok) throw new Error("Gagal memuat kategori");
-                const json: CategoryApiResponse = await res.json();
-                setCategories(json.data || []);
-            } catch (err: unknown) {
-                console.error("Failed to fetch categories:", err);
-            } finally {
-                setIsLoadingCategories(false);
-            }
-        }
-        fetchCategories();
-    }, []);
-
-    // Fetch UMKMs when activeCategory or activeSearch changes
+    // Fetch UMKMs when search or halal filter changes
     const fetchUmkms = useCallback(
-        async (categorySlug: string, searchQuery: string) => {
+        async (searchQuery: string, halalGrade: string) => {
             setIsLoadingUmkms(true);
             setError(null);
             try {
                 const params = new URLSearchParams();
                 params.set("limit", "24");
-                if (categorySlug && categorySlug !== "Semua") {
-                    params.set("category", categorySlug);
-                }
                 if (searchQuery) {
                     params.set("search", searchQuery);
+                }
+                if (halalGrade && halalGrade !== "Semua") {
+                    params.set("halalGrade", halalGrade);
                 }
 
                 const res = await fetch(`/api/umkms?${params.toString()}`);
@@ -130,15 +133,16 @@ function UmkmTabsContent() {
     );
 
     useEffect(() => {
-        fetchUmkms(activeCategory, activeSearch);
-    }, [fetchUmkms, activeCategory, activeSearch]);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        fetchUmkms(activeSearch, activeHalal);
+    }, [fetchUmkms, activeSearch, activeHalal]);
 
-    const handleTabChange = (value: string) => {
+    const handleHalalChange = (value: string) => {
         const params = new URLSearchParams(searchParams.toString());
         if (value === "Semua") {
-            params.delete("category");
+            params.delete("halal");
         } else {
-            params.set("category", value);
+            params.set("halal", value);
         }
         router.push(`/umkm?${params.toString()}`);
     };
@@ -169,35 +173,36 @@ function UmkmTabsContent() {
                 </div>
             </div>
 
-            {isLoadingCategories ? (
-                <div className="flex justify-center py-4">
-                    <Loader2 className="h-6 w-6 animate-spin text-accent" />
-                </div>
-            ) : (
-                <Tabs
-                    value={activeCategory}
-                    onValueChange={handleTabChange}
-                    className="w-full mb-8"
-                >
-                    <TabsList className="flex flex-wrap h-auto w-full justify-start bg-muted p-1 rounded-xl">
-                        <TabsTrigger
-                            value="Semua"
-                            className="rounded-lg px-4 py-2 text-muted-foreground data-[state=active]:bg-accent data-[state=active]:text-white transition-all"
-                        >
-                            Semua
-                        </TabsTrigger>
-                        {categories.map((cat) => (
-                            <TabsTrigger
-                                key={cat.id}
-                                value={cat.slug}
-                                className="rounded-lg px-4 py-2 text-muted-foreground data-[state=active]:bg-accent data-[state=active]:text-white transition-all"
+            <section className="mb-6 rounded-xl border border-border/50 bg-card p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h2 className="text-sm font-semibold text-foreground">
+                            Status Kehalalan
+                        </h2>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                            {halalFilters.find((filter) => filter.value === activeHalal)
+                                ?.description ??
+                                "Filter berdasarkan data sertifikasi dan validasi admin."}
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        {halalFilters.map((filter) => (
+                            <button
+                                key={filter.value}
+                                type="button"
+                                onClick={() => handleHalalChange(filter.value)}
+                                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                                    activeHalal === filter.value
+                                        ? "border-accent bg-accent text-white"
+                                        : "border-border bg-background text-muted-foreground hover:border-accent hover:text-accent"
+                                }`}
                             >
-                                {cat.name}
-                            </TabsTrigger>
+                                {filter.label}
+                            </button>
                         ))}
-                    </TabsList>
-                </Tabs>
-            )}
+                    </div>
+                </div>
+            </section>
 
             <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
                 {isLoadingUmkms && (
@@ -219,8 +224,8 @@ function UmkmTabsContent() {
                             <div className="col-span-full flex h-64 flex-col items-center justify-center text-center">
                                 <Store className="mb-4 h-12 w-12 text-muted-foreground/60" />
                                 <p className="text-sm text-muted-foreground">
-                                    Belum ada pelaku UMKM yang terdaftar di
-                                    kategori ini.
+                                    Belum ada pelaku UMKM yang terdaftar
+                                    dengan filter ini.
                                 </p>
                             </div>
                         ) : (
@@ -319,7 +324,7 @@ export default function UmkmPage() {
                 </div>
             }
         >
-            <UmkmTabsContent />
+            <UmkmContent />
         </Suspense>
     );
 }

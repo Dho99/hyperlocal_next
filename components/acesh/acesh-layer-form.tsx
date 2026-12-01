@@ -2,7 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { StarRatingInput } from "@/components/ui/star-rating";
 import { Loader2, Save, Layers, Sparkles, ShieldCheck, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -12,7 +12,14 @@ import {
 import {
     GROUP_LABELS_ID,
     LAYER_LABELS,
-    VALUE_LABELS,
+    SATISFACTION_DESCRIPTIONS,
+    SATISFACTION_LABELS,
+    CONFIDENCE_DESCRIPTIONS,
+    CONFIDENCE_LABELS,
+    aceshValueToStars,
+    starsToAceshValue,
+    evidenceValueToStars,
+    starsToEvidenceValue,
     EVIDENCE_COMPONENT_KEYS,
     EVIDENCE_COMPONENT_LABELS,
     EVIDENCE_COMPONENT_WEIGHTS,
@@ -26,7 +33,7 @@ export interface LayerIndicator {
     description?: string | null;
     weight: number;
     group: string;
-    value: number;
+    value: number | null;
 }
 
 export interface EvidenceComponentValues {
@@ -55,14 +62,6 @@ interface AceshLayerFormProps {
     /** Optional content rendered between the layers and the submit button. */
     beforeSubmit?: React.ReactNode;
     onSubmit: (payload: AceshLayerFormSubmit) => Promise<void> | void;
-}
-
-function sanitizeNumeric(raw: string, max: number): string {
-    const digits = raw.replace(/[^\d]/g, "");
-    if (digits === "") return "";
-    const withoutLeadingZeros = digits.replace(/^0+(?=\d)/, "");
-    const clamped = Math.min(Number(withoutLeadingZeros), max);
-    return String(clamped);
 }
 
 function LayerCard({
@@ -133,21 +132,15 @@ export function AceshLayerForm({
     beforeSubmit,
     onSubmit,
 }: AceshLayerFormProps) {
-    const [values, setValues] = useState<Record<string, string>>(() =>
+    const [values, setValues] = useState<Record<string, number | null>>(() =>
         Object.fromEntries(
-            indicators.map((i) => [
-                i.id,
-                i.value ? String(i.value) : i.value === 0 ? "0" : "",
-            ]),
+            indicators.map((i) => [i.id, i.value ?? null]),
         ),
     );
-    const [evidenceValues, setEvidenceValues] = useState<Record<string, string>>(
+    const [evidenceValues, setEvidenceValues] = useState<Record<string, number | null>>(
         () =>
             Object.fromEntries(
-                EVIDENCE_COMPONENT_KEYS.map((k) => [
-                    k,
-                    evidence[k] ? String(evidence[k]) : "0",
-                ]),
+                EVIDENCE_COMPONENT_KEYS.map((k) => [k, evidence[k] ?? null]),
             ),
     );
 
@@ -164,9 +157,7 @@ export function AceshLayerForm({
     const groupScore = useCallback(
         (group: string): number | null => {
             const list = indicatorsByGroup.get(group) ?? [];
-            const scored = list.filter(
-                (i) => values[i.id] !== "" && values[i.id] != null,
-            );
+            const scored = list.filter((i) => values[i.id] != null);
             if (scored.length === 0) return null;
             const avg =
                 scored.reduce((sum, i) => sum + Number(values[i.id] ?? 0), 0) /
@@ -194,9 +185,9 @@ export function AceshLayerForm({
         let weightSum = 0;
         for (const k of EVIDENCE_COMPONENT_KEYS) {
             const raw = evidenceValues[k];
-            if (raw === "" || raw == null) continue;
+            if (raw == null) continue;
             const w = EVIDENCE_COMPONENT_WEIGHTS[k] ?? 0;
-            total += Number(raw) * w;
+            total += raw * w;
             weightSum += w;
         }
         return weightSum > 0 ? Math.round((total / weightSum) * 10) / 10 : null;
@@ -206,12 +197,12 @@ export function AceshLayerForm({
         await onSubmit({
             scores: indicators.map((i) => ({
                 indicatorId: i.id,
-                value: values[i.id] === "" ? 0 : Number(values[i.id]),
+                value: values[i.id] ?? 0,
             })),
             evidence: Object.fromEntries(
                 EVIDENCE_COMPONENT_KEYS.map((k) => [
                     k,
-                    evidenceValues[k] === "" ? 0 : Number(evidenceValues[k]),
+                    evidenceValues[k] ?? 0,
                 ]),
             ) as unknown as EvidenceComponentValues,
         });
@@ -240,7 +231,7 @@ export function AceshLayerForm({
                     {list.map((ind) => (
                         <div
                             key={ind.id}
-                            className="flex items-start justify-between gap-3 border-t border-dashed pt-2 first:border-t-0 first:pt-0"
+                            className="flex flex-wrap items-start justify-between gap-3 border-t border-dashed pt-2 first:border-t-0 first:pt-0"
                         >
                             <div className="min-w-0">
                                 <div className="flex items-center gap-2">
@@ -251,29 +242,30 @@ export function AceshLayerForm({
                                 </div>
                                 <p className="text-[10px] text-muted-foreground">
                                     Bobot {ind.weight} ·{" "}
-                                    {VALUE_LABELS[Number(values[ind.id] ?? 0)] ??
-                                        "Belum diisi"}
+                                    {values[ind.id] == null
+                                        ? "Belum dinilai"
+                                        : SATISFACTION_LABELS[
+                                              aceshValueToStars(values[ind.id]) ?? 1
+                                          ]}
                                 </p>
                             </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                                <Input
-                                    type="number"
-                                    inputMode="numeric"
-                                    min={0}
-                                    max={4}
-                                    step={1}
-                                    disabled={readOnly}
-                                    className="w-16 h-8 text-center"
-                                    value={values[ind.id] ?? ""}
-                                    onChange={(e) =>
+                            <div className="flex flex-col items-end gap-1 shrink-0">
+                                <StarRatingInput
+                                    value={aceshValueToStars(values[ind.id])}
+                                    onChange={(stars) =>
                                         setValues((prev) => ({
                                             ...prev,
-                                            [ind.id]: sanitizeNumeric(e.target.value, 4),
+                                            [ind.id]: starsToAceshValue(stars),
                                         }))
                                     }
+                                    size="sm"
+                                    readOnly={readOnly}
+                                    labels={SATISFACTION_LABELS}
+                                    descriptions={SATISFACTION_DESCRIPTIONS}
+                                    ariaLabel={`Nilai ${ind.name}`}
                                 />
-                                <span className="w-12 text-[10px] text-muted-foreground text-right">
-                                    {values[ind.id] === ""
+                                <span className="text-[10px] text-muted-foreground">
+                                    {values[ind.id] == null
                                         ? "—"
                                         : `${Number(values[ind.id]) * 25}/100`}
                                 </span>
@@ -287,6 +279,46 @@ export function AceshLayerForm({
 
     return (
         <div className="space-y-4">
+            <details className="rounded-xl border bg-muted/20 px-3 py-2 text-xs">
+                <summary className="cursor-pointer font-medium text-foreground">
+                    Panduan skala bintang
+                </summary>
+                <dl className="mt-2 space-y-1.5">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                        <div key={star} className="flex gap-2">
+                            <dt className="w-20 shrink-0 font-medium">
+                                {star} bintang
+                            </dt>
+                            <dd className="text-muted-foreground">
+                                <span className="font-medium text-foreground">
+                                    {SATISFACTION_LABELS[star]}.
+                                </span>{" "}
+                                {SATISFACTION_DESCRIPTIONS[star]}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+            </details>
+            <details className="rounded-xl border bg-amber-50/40 px-3 py-2 text-xs">
+                <summary className="cursor-pointer font-medium text-foreground">
+                    Panduan skala bintang keyakinan bukti
+                </summary>
+                <dl className="mt-2 space-y-1.5">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                        <div key={star} className="flex gap-2">
+                            <dt className="w-20 shrink-0 font-medium">
+                                {star} bintang
+                            </dt>
+                            <dd className="text-muted-foreground">
+                                <span className="font-medium text-foreground">
+                                    {CONFIDENCE_LABELS[star]}.
+                                </span>{" "}
+                                {CONFIDENCE_DESCRIPTIONS[star]}
+                            </dd>
+                        </div>
+                    ))}
+                </dl>
+            </details>
             <div
                 className={cn(
                     "grid grid-cols-1 gap-4 items-start",
@@ -326,7 +358,7 @@ export function AceshLayerForm({
                         {EVIDENCE_COMPONENT_KEYS.map((key) => (
                             <div
                                 key={key}
-                                className="flex items-center justify-between gap-3 rounded-lg border bg-white/70 px-3 py-2"
+                                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-white/70 px-3 py-2"
                             >
                                 <div className="min-w-0">
                                     <p className="text-xs font-medium">
@@ -334,26 +366,37 @@ export function AceshLayerForm({
                                     </p>
                                     <p className="text-[10px] text-muted-foreground">
                                         Bobot {Math.round((EVIDENCE_COMPONENT_WEIGHTS[key] ?? 0) * 100)}%
+                                        {" · "}
+                                        {evidenceValues[key] == null
+                                            ? "Belum dinilai"
+                                            : CONFIDENCE_LABELS[
+                                                  evidenceValueToStars(
+                                                      evidenceValues[key],
+                                                  ) ?? 1
+                                              ]}
                                     </p>
                                 </div>
-                                <div className="flex items-center gap-2 shrink-0">
-                                    <Input
-                                        type="number"
-                                        inputMode="numeric"
-                                        min={0}
-                                        max={100}
-                                        disabled={readOnly}
-                                        className="w-16 h-8 text-center"
-                                        value={evidenceValues[key] ?? ""}
-                                        onChange={(e) =>
+                                <div className="flex flex-col items-end gap-1 shrink-0">
+                                    <StarRatingInput
+                                        value={evidenceValueToStars(
+                                            evidenceValues[key],
+                                        )}
+                                        onChange={(stars) =>
                                             setEvidenceValues((prev) => ({
                                                 ...prev,
-                                                [key]: sanitizeNumeric(e.target.value, 100),
+                                                [key]: starsToEvidenceValue(stars),
                                             }))
                                         }
+                                        size="sm"
+                                        readOnly={readOnly}
+                                        labels={CONFIDENCE_LABELS}
+                                        descriptions={CONFIDENCE_DESCRIPTIONS}
+                                        ariaLabel={`Nilai ${EVIDENCE_COMPONENT_LABELS[key] ?? key}`}
                                     />
-                                    <span className="w-8 text-[10px] text-muted-foreground text-right">
-                                        /100
+                                    <span className="text-[10px] text-muted-foreground">
+                                        {evidenceValues[key] == null
+                                            ? "—"
+                                            : `${evidenceValues[key]}/100`}
                                     </span>
                                 </div>
                             </div>

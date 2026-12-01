@@ -128,16 +128,16 @@ export default function ProcessValidationPage() {
         formData.append("file", file);
 
         try {
-            const res = await fetch("/api/upload", {
+            const res = await fetch("/api/upload/document", {
                 method: "POST",
                 body: formData,
             });
             const data = await res.json();
-            if (data.url) {
-                form.setValue("documentUrl", data.url);
-                toast.success("File berhasil diunggah");
+            if (res.ok && data.success && data.data?.path) {
+                form.setValue("documentUrl", data.data.path);
+                toast.success("Dokumen PDF berhasil diunggah");
             } else {
-                toast.error("Gagal mengunggah file");
+                toast.error(data.message ?? "Gagal mengunggah dokumen PDF");
             }
         } catch {
             toast.error("Terjadi kesalahan saat mengunggah");
@@ -686,7 +686,7 @@ export default function ProcessValidationPage() {
                                                     <FormItem>
                                                         <FormLabel>
                                                             Salinan Sertifikat
-                                                            (PDF/JPG)
+                                                            (PDF)
                                                         </FormLabel>
                                                         <div className="flex flex-col gap-2">
                                                             {field.value ? (
@@ -725,7 +725,7 @@ export default function ProcessValidationPage() {
                                                                         disabled={
                                                                             isUploading
                                                                         }
-                                                                        accept=".pdf,image/*"
+                                                                        accept=".pdf"
                                                                     />
                                                                     <div className="flex flex-col items-center justify-center gap-1 text-center">
                                                                         {isUploading ? (
@@ -736,6 +736,11 @@ export default function ProcessValidationPage() {
                                                                         <p className="text-xs font-medium">
                                                                             Unggah
                                                                             Dokumen
+                                                                        </p>
+                                                                        <p className="text-[10px] text-muted-foreground">
+                                                                            PDF
+                                                                            (maks.
+                                                                            10MB)
                                                                         </p>
                                                                     </div>
                                                                 </div>

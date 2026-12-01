@@ -62,6 +62,26 @@ export function MapSidebar({
                             Buka Rute di Maps
                         </button>
                     </div>
+                    {mapData && (
+                        <div className="flex flex-wrap gap-x-3 gap-y-1.5 border-t border-border/30 px-4 py-3 text-[10px] text-muted-foreground">
+                            <span className="inline-flex items-center gap-1">
+                                <span className="size-2 rounded-full bg-[#F59E0B]" />
+                                Destinasi
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                                <span className="size-2 rounded-full bg-[#3B82F6]" />
+                                Fasilitas {mapData.facilities.length}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                                <span className="size-2 rounded-full bg-[#047857]" />
+                                UMKM {mapData.umkms.length}
+                            </span>
+                            <span className="inline-flex items-center gap-1">
+                                <span className="size-2 rounded-full bg-[#7C3AED]" />
+                                Penginapan {mapData.accommodations.length}
+                            </span>
+                        </div>
+                    )}
                 </div>
 
                 <div className="bg-card rounded-xl border border-border/50 p-6 shadow-sm">

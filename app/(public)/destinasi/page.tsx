@@ -7,6 +7,8 @@ export const metadata = {
         "Jelajahi destinasi wisata halal terbaik di Indonesia. Temukan informasi lengkap, rating, dan fasilitas halal.",
 };
 
+export const revalidate = 300;
+
 export default async function DestinasiPage() {
     const categories = await getCategories("DESTINATION");
 

@@ -22,8 +22,8 @@ export function BrandLogo({
     className,
     priority = false,
     size = "sm",
-    width = 1463,
-    height = 448,
+    width = 200,
+    height = 61,
     fixedDark = false,
 }: BrandLogoProps) {
     return (
@@ -35,6 +35,7 @@ export function BrandLogo({
                     width={width}
                     height={height}
                     priority={priority}
+                    sizes="(max-width: 768px) 140px, 180px"
                     className={cn(
                         "shrink-0 object-contain block",
                         iconSizeClass[size],
@@ -48,6 +49,7 @@ export function BrandLogo({
                         width={width}
                         height={height}
                         priority={priority}
+                        sizes="(max-width: 768px) 140px, 180px"
                         className={cn(
                             "shrink-0 object-contain block dark:hidden",
                             iconSizeClass[size],
@@ -58,7 +60,7 @@ export function BrandLogo({
                         alt="Safar"
                         width={width}
                         height={height}
-                        priority={priority}
+                        sizes="(max-width: 768px) 140px, 180px"
                         className={cn(
                             "shrink-0 object-contain hidden dark:block",
                             iconSizeClass[size],

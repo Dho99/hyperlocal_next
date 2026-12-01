@@ -3,6 +3,7 @@ import { ShieldCheck, Landmark, Utensils, Hotel } from "lucide-react";
 import type { ComponentType } from "react";
 import { filterDestinationsByCoverage } from "@/lib/maps/coverage-geometry";
 import { getCoverageIndex } from "@/lib/services/coverage-area-service";
+import { getAllMapDestinations } from "@/lib/services/dashboard-service";
 import type { Faq } from "./landing";
 
 export interface DestinationCard {
@@ -14,6 +15,9 @@ export interface DestinationCard {
     rating: number;
     reviewCount: number;
     halalScore: number | null;
+    aceshScore: number | null;
+    combinedScore: number;
+    isValidated: boolean;
     status: string;
     imageUrl: string | null;
     imageCaption: string | null;
@@ -35,12 +39,15 @@ export interface UmkmCard {
     hasCertification: boolean;
 }
 
-export interface ReviewCard {
+export interface TestimonialCard {
     id: string;
     userName: string;
     rating: number;
-    comment: string | null;
-    destinationName: string | null;
+    score: number;
+    comment: string;
+    destinationName: string;
+    destinationSlug: string;
+    destinationLocation: string;
 }
 
 export interface RouteIdea {
@@ -74,6 +81,38 @@ export function scoreLabel(score: number | null) {
     return "C-Grade";
 }
 
+function getAceshScore(assessment: {
+    verifiedScore: number | null;
+    baseScore: number;
+    verificationStatus: string;
+} | null): number | null {
+    if (!assessment) return null;
+    if (
+        assessment.verificationStatus === "VERIFIED" &&
+        assessment.verifiedScore != null
+    ) {
+        return assessment.verifiedScore;
+    }
+    return assessment.baseScore;
+}
+
+function getCombinedScore(
+    aceshScore: number | null,
+    rating: number | null,
+    reviewCount: number | null,
+): number {
+    const ratingScore =
+        rating != null && (reviewCount ?? 0) > 0
+            ? Math.max(0, Math.min(100, rating * 20))
+            : null;
+
+    if (aceshScore != null && ratingScore != null) {
+        return Math.round((aceshScore * 0.6 + ratingScore * 0.4) * 10) / 10;
+    }
+
+    return Math.round((aceshScore ?? ratingScore ?? 0) * 10) / 10;
+}
+
 function toDestinationCard(destination: {
     id: string;
     name: string;
@@ -86,7 +125,15 @@ function toDestinationCard(destination: {
     category: { name: string } | null;
     halalScore: number | null;
     images: Array<{ imageUrl: string; caption?: string | null }>;
+    aceshAssessment: {
+        verifiedScore: number | null;
+        baseScore: number;
+        verificationStatus: string;
+    } | null;
+    halalValidations: Array<{ id: string }>;
 }): DestinationCard {
+    const aceshScore = getAceshScore(destination.aceshAssessment);
+
     return {
         id: destination.id,
         name: destination.name,
@@ -96,6 +143,13 @@ function toDestinationCard(destination: {
         rating: destination.rating || 0,
         reviewCount: destination.reviewCount || 0,
         halalScore: destination.halalScore || null,
+        aceshScore,
+        combinedScore: getCombinedScore(
+            aceshScore,
+            destination.rating,
+            destination.reviewCount,
+        ),
+        isValidated: destination.halalValidations.length > 0,
         status: destination.status,
         imageUrl: safeImage(destination.images[0]?.imageUrl),
         imageCaption: destination.images[0]?.caption ?? null,
@@ -125,11 +179,11 @@ export async function getLandingData() {
         validCertifications,
         totalFacilities,
         categories,
-        popularRaw,
-        verifiedRaw,
-        recentReviews,
+        rankedRaw,
+        testimonialResponses,
         topUmkms,
         coverageIndex,
+        mapDestinations,
     ] = await Promise.all([
         prisma.destination.count(),
         prisma.destination.count({ where: { status: "APPROVED" } }),
@@ -137,6 +191,10 @@ export async function getLandingData() {
         prisma.halalCertification.count({ where: { status: "VALID" } }),
         prisma.halalFacility.count(),
         prisma.category.findMany({
+            where: {
+                type: "DESTINATION",
+                destinations: { some: {} },
+            },
             take: 8,
             orderBy: [{ destinations: { _count: "desc" } }, { name: "asc" }],
             include: {
@@ -150,12 +208,7 @@ export async function getLandingData() {
         }),
         prisma.destination.findMany({
             where: { status: "APPROVED" },
-            orderBy: [
-                { images: { _count: "desc" } },
-                { reviewCount: "desc" },
-                { rating: "desc" },
-                { updatedAt: "desc" },
-            ],
+            take: 60,
             select: {
                 id: true,
                 name: true,
@@ -181,55 +234,50 @@ export async function getLandingData() {
                         caption: true,
                     },
                 },
-            },
-        }),
-        prisma.destination.findMany({
-            where: { status: "APPROVED" },
-            orderBy: [
-                { images: { _count: "desc" } },
-                { rating: "desc" },
-                { reviewCount: "desc" },
-                { updatedAt: "desc" },
-            ],
-            select: {
-                id: true,
-                name: true,
-                slug: true,
-                city: true,
-                province: true,
-                status: true,
-                rating: true,
-                reviewCount: true,
-                halalScore: true,
-                latitude: true,
-                longitude: true,
-                category: {
+                aceshAssessment: {
                     select: {
-                        name: true,
+                        verifiedScore: true,
+                        baseScore: true,
+                        verificationStatus: true,
                     },
                 },
-                images: {
+                halalValidations: {
+                    where: { status: "APPROVED" },
+                    select: { id: true },
                     take: 1,
-                    orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
-                    select: {
-                        imageUrl: true,
-                        caption: true,
-                    },
                 },
             },
         }),
-        prisma.review.findMany({
-            take: 3,
+        prisma.destinationSurveyResponse.findMany({
+            take: 24,
             where: {
+                destination: { status: "APPROVED" },
                 comment: { not: null },
+                commentHiddenAt: null,
+                scoreHiddenAt: null,
+                overallScore: { not: null },
             },
-            orderBy: [{ rating: "desc" }, { createdAt: "desc" }],
-            include: {
-                user: true,
+            orderBy: [{ overallScore: "desc" }, { createdAt: "desc" }],
+            select: {
+                id: true,
+                overallScore: true,
+                comment: true,
+                createdAt: true,
+                userId: true,
+                user: {
+                    select: {
+                        name: true,
+                    },
+                },
                 destination: {
                     select: {
+                        id: true,
                         name: true,
+                        slug: true,
                         city: true,
+                        province: true,
+                        latitude: true,
+                        longitude: true,
                     },
                 },
             },
@@ -277,22 +325,26 @@ export async function getLandingData() {
             },
         }),
         getCoverageIndex(),
+        getAllMapDestinations(),
     ]);
 
-    const visiblePopular = filterDestinationsByCoverage(
-        popularRaw,
+    const rankedCards = filterDestinationsByCoverage(
+        rankedRaw,
         coverageIndex,
-    );
-    const visibleVerified = filterDestinationsByCoverage(
-        verifiedRaw,
-        coverageIndex,
-    );
+    )
+        .map(toDestinationCard)
+        .sort(
+            (a, b) =>
+                b.combinedScore - a.combinedScore ||
+                (b.aceshScore ?? -1) - (a.aceshScore ?? -1) ||
+                b.reviewCount - a.reviewCount ||
+                a.name.localeCompare(b.name),
+        );
 
-    const popular = visiblePopular.slice(0, 8).map(toDestinationCard);
-    const verifiedSource = visibleVerified.length
-        ? visibleVerified
-        : visiblePopular;
-    const verified = verifiedSource.slice(0, 3).map(toDestinationCard);
+    const popular = rankedCards.slice(0, 8);
+    const verified = rankedCards
+        .filter((destination) => destination.isValidated)
+        .slice(0, 3);
 
     const facilityHighlights: FacilityHighlight[] = [
         {
@@ -338,13 +390,76 @@ export async function getLandingData() {
         hasCertification: umkm.certifications.length > 0,
     }));
 
-    const reviewCards: ReviewCard[] = recentReviews.map((review) => ({
-        id: review.id,
-        userName: review.user.name,
-        rating: review.rating,
-        comment: review.comment,
-        destinationName: review.destination?.name ?? null,
-    }));
+    const visibleTestimonialDestinationIds = new Set(
+        filterDestinationsByCoverage(
+            testimonialResponses.map((response) => response.destination),
+            coverageIndex,
+        ).map((destination) => destination.id),
+    );
+    const seenUsers = new Set<string>();
+    const seenComments = new Set<string>();
+    const seenDestinations = new Set<string>();
+    const testimonialCards: TestimonialCard[] = [];
+
+    for (const response of testimonialResponses) {
+        if (testimonialCards.length >= 3) break;
+        if (!visibleTestimonialDestinationIds.has(response.destination.id)) {
+            continue;
+        }
+
+        const comment = response.comment?.trim();
+        if (!comment) continue;
+
+        const userName = response.user?.name?.trim() || "Traveller SAFAR";
+        const userKey = response.userId ?? userName.toLowerCase();
+        const commentKey = comment.toLowerCase();
+        if (
+            seenUsers.has(userKey) ||
+            seenComments.has(commentKey) ||
+            seenDestinations.has(response.destination.id)
+        ) {
+            continue;
+        }
+
+        const score = Math.max(
+            0,
+            Math.min(100, Math.round(response.overallScore ?? 0)),
+        );
+
+        testimonialCards.push({
+            id: response.id,
+            userName,
+            rating: Math.max(1, Math.min(5, Math.round(score / 20))),
+            score,
+            comment,
+            destinationName: response.destination.name,
+            destinationSlug: response.destination.slug,
+            destinationLocation: locationLabel(
+                response.destination.city,
+                response.destination.province,
+            ),
+        });
+
+        seenUsers.add(userKey);
+        seenComments.add(commentKey);
+        seenDestinations.add(response.destination.id);
+    }
+
+    const coverageBounds = coverageIndex.activePolygons.reduce<{
+        south: number;
+        west: number;
+        north: number;
+        east: number;
+    } | null>((acc, polygon) => {
+        const { south, west, north, east } = polygon.bbox;
+        if (!acc) return { south, west, north, east };
+        return {
+            south: Math.min(acc.south, south),
+            west: Math.min(acc.west, west),
+            north: Math.max(acc.north, north),
+            east: Math.max(acc.east, east),
+        };
+    }, null);
 
     return {
         stats: {
@@ -358,9 +473,11 @@ export async function getLandingData() {
         categories,
         popular,
         verified,
-        reviewCards,
+        testimonialCards,
         topUmkmCards,
         facilityHighlights,
         routeIdeas,
+        mapDestinations,
+        coverageBounds,
     };
 }

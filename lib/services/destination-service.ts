@@ -13,6 +13,7 @@ import { estimateTravelTime } from "@/lib/services/acesh/travel-time-service";
 import { calculateAndSaveAssessment } from "@/lib/services/acesh/assessment-recalculation-service";
 import { deleteReportsForTarget } from "@/lib/services/report-service";
 import { parseCoordinate } from "@/lib/maps/geo-utils";
+import { withDistanceFrom } from "@/lib/maps/nearby";
 import { defaultTravelModeForType } from "@/lib/services/acesh/constants";
 import {
     evaluatePhotoValidity,
@@ -198,6 +199,17 @@ const destinationIncludes = {
         orderBy: [{ rating: "desc" }, { createdAt: "desc" }],
         take: 8,
     },
+    accommodations: {
+        where: { validationStatus: "APPROVED" },
+        select: {
+            id: true,
+            name: true,
+            slug: true,
+            latitude: true,
+            longitude: true,
+            validationStatus: true,
+        },
+    },
     images: {
         orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }],
     },
@@ -239,6 +251,17 @@ function serializeDestination(raw: DestinationWithIncludes): Destination {
             ...displayRatingMetrics(umkm),
             latitude: umkm.latitude != null ? Number(umkm.latitude) : null,
             longitude: umkm.longitude != null ? Number(umkm.longitude) : null,
+        })),
+        accommodations: raw.accommodations?.map((accommodation) => ({
+            ...accommodation,
+            latitude:
+                accommodation.latitude != null
+                    ? Number(accommodation.latitude)
+                    : null,
+            longitude:
+                accommodation.longitude != null
+                    ? Number(accommodation.longitude)
+                    : null,
         })),
     };
 }
@@ -354,6 +377,33 @@ export async function getDestinations(
             : data;
 
     return visible.map(serializeDestination);
+}
+
+/**
+ * Destinations for the map: no pagination, only coverage-visible rows,
+ * annotated and sorted by distance from the visitor.
+ */
+export async function getNearbyDestinations(params: {
+    latitude: number;
+    longitude: number;
+    areaId?: string;
+}): Promise<Destination[]> {
+    const visibleIds = await resolveVisibleDestinationIds(params.areaId);
+    if (visibleIds && visibleIds.length === 0) return [];
+
+    const data = await prisma.destination.findMany({
+        where: visibleIds ? { id: { in: visibleIds } } : undefined,
+        include: destinationIncludes,
+        orderBy: getDestinationOrderBy("newest"),
+    });
+
+    return withDistanceFrom(
+        data.map(serializeDestination),
+        {
+            latitude: params.latitude,
+            longitude: params.longitude,
+        },
+    );
 }
 
 export async function getDestination(

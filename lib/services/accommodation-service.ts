@@ -50,10 +50,13 @@ export async function getPaginatedAccommodations(
     return withCursorPagination(
         async (take, cursor, skip) => {
             const where: Prisma.AccommodationWhereInput = {
-                ...(isPublic && { validationStatus: "APPROVED" }),
-                ...(!isPublic && validationStatuses && {
-                    validationStatus: { in: validationStatuses },
-                }),
+                ...(validationStatuses && validationStatuses.length > 0
+                    ? {
+                          validationStatus: { in: validationStatuses },
+                      }
+                    : isPublic
+                      ? { validationStatus: "APPROVED" }
+                      : {}),
                 ...(params.search && {
                     OR: [
                         { name: { contains: params.search, mode: "insensitive" } },
