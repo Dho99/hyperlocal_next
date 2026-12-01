@@ -107,7 +107,7 @@ export function InstallPrompt() {
     return (
         <>
             {bannerOpen && installEvent && (
-                <aside className="fixed inset-x-4 bottom-24 z-[60] md:bottom-4 mx-auto max-w-xs rounded-lg border border-border bg-card p-3 text-card-foreground shadow-xl shadow-accent/10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-4 md:inset-x-auto md:right-5 md:w-[320px]">
+                <aside className="fixed inset-x-4 bottom-4 z-[60] mx-auto max-w-xs rounded-lg border border-border bg-card p-3 text-card-foreground shadow-xl shadow-accent/10 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:slide-in-from-bottom-4 md:inset-x-auto md:right-5 md:w-[320px]">
                     <button
                         type="button"
                         onClick={handleNanti}
@@ -166,7 +166,7 @@ export function InstallPrompt() {
                         setFabVisible(false);
                         setBannerOpen(true);
                     }}
-                    className="fixed bottom-24 right-4 z-[60] inline-flex h-9 md:bottom-6 md:right-6 md:h-10 animate-in fade-in items-center gap-1.5 rounded-full bg-emerald-800 px-4 text-sm font-semibold text-white shadow-lg shadow-emerald-900/20 transition hover:bg-emerald-900 active:scale-95"
+                    className="fixed bottom-4 right-4 z-[60] inline-flex h-9 md:bottom-6 md:right-6 md:h-10 animate-in fade-in items-center gap-1.5 rounded-full bg-emerald-800 px-4 text-sm font-semibold text-white shadow-lg shadow-emerald-900/20 transition hover:bg-emerald-900 active:scale-95"
                 >
                     <Download className="size-4" />
                     Install
