@@ -1,6 +1,7 @@
 import { Building2, Utensils, Hotel } from "lucide-react";
 import type { ComponentType } from "react";
 import type { Destination } from "@/types/destination";
+import type { MapNearbyPoint } from "@/types/map-viewer";
 
 export interface FacilityInfo {
     id: string;
@@ -49,6 +50,8 @@ export interface MapData {
         latitude: number;
         longitude: number;
     }>;
+    umkms: MapNearbyPoint[];
+    accommodations: MapNearbyPoint[];
 }
 
 export interface GalleryImage {

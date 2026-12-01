@@ -7,12 +7,12 @@ import { X, Loader2, AlertCircle, Map, ChevronRight, MapPin, Star } from "lucide
 import {
     Dialog,
     DialogContent,
-    DialogHeader,
     DialogTitle,
     DialogDescription,
     DialogClose,
 } from "@/components/ui/dialog";
 import type { DashboardMapDestination } from "@/types/map-viewer";
+import { useActiveCoverageAreas } from "@/hooks/use-active-coverage-areas";
 import { cn } from "@/lib/utils";
 
 const HeroMapClient = dynamic(() => import("./hero-map-client"), {
@@ -29,8 +29,9 @@ const HeroMapClient = dynamic(() => import("./hero-map-client"), {
 
 export function HeroMapSection() {
     const router = useRouter();
+    const { bounds } = useActiveCoverageAreas();
     const [destinations, setDestinations] = useState<DashboardMapDestination[]>([]);
-    const [loading, setLoading] = useState(true);
+    const [, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [selected, setSelected] = useState<DashboardMapDestination | null>(null);
     const [dialogOpen, setDialogOpen] = useState(false);
@@ -66,6 +67,7 @@ export function HeroMapSection() {
     }, []);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         fetchMapData();
     }, [fetchMapData]);
 
@@ -103,6 +105,7 @@ export function HeroMapSection() {
                 <HeroMapClient
                     destinations={destinations}
                     onMarkerClick={handleMarkerClick}
+                    bounds={bounds}
                 />
             </div>
 

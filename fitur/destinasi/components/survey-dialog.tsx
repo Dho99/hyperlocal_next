@@ -64,7 +64,7 @@ export function SurveyDialog({
             description: indicator.description,
             weight: indicator.weight,
             group: indicator.group,
-            value: saved[indicator.id] ?? 0,
+            value: saved[indicator.id] ?? null,
         }));
     }, [indicators, myResponse]);
 
@@ -161,7 +161,7 @@ export function SurveyDialog({
                     <DialogDescription>
                         {hasSubmitted
                             ? "Satu penilaian per destinasi. Nilai yang tersimpan ditampilkan di bawah dan dihitung pada skor publik."
-                            : "Nilai setiap item pada model SAFAR ACES-H. Skor kesiapan dihitung otomatis dari jawaban Anda."}
+                            : "Beri bintang 1 sampai 5 pada setiap item model SAFAR ACES-H. Skor kesiapan dihitung otomatis dari jawaban Anda."}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -194,9 +194,10 @@ export function SurveyDialog({
                             />
                         </label>
                         <p className="text-xs text-muted-foreground">
-                            Nilai Lapis 3 (keyakinan bukti) ikut dihitung sebagai
-                            kontribusi pengunjung. Bukti resmi dari pengelola
-                            tetap diperlukan untuk status terverifikasi.
+                            Lapis 3 (keyakinan bukti) juga dinilai dengan
+                            bintang keyakinan. Kontribusi pengunjung tetap
+                            dihitung, sedangkan bukti resmi dari pengelola
+                            diperlukan untuk status terverifikasi.
                         </p>
                         <AceshLayerForm
                             indicators={formIndicators}

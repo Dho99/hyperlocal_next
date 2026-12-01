@@ -28,8 +28,17 @@ import { CertificationStatus } from "@/lib/generated/prisma";
 import { Loader2, Upload, X, FileText } from "lucide-react";
 import { toast } from "sonner";
 
+interface CertificationInitialData extends Partial<CreateCertificationInput> {
+    id?: string;
+}
+
+interface UmkmOption {
+    id: string;
+    name: string;
+}
+
 interface CertificationFormProps {
-    initialData?: any;
+    initialData?: CertificationInitialData;
     onSuccess: () => void;
     onCancel: () => void;
 }
@@ -41,7 +50,7 @@ export function CertificationForm({
 }: CertificationFormProps) {
     const [isLoading, setIsLoading] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
-    const [umkms, setUmkms] = useState<any[]>([]);
+    const [umkms, setUmkms] = useState<UmkmOption[]>([]);
 
     const form = useForm<CreateCertificationInput>({
         resolver: zodResolver(createCertificationSchema),
@@ -62,7 +71,7 @@ export function CertificationForm({
                 const res = await fetch("/api/umkms?limit=100");
                 const data = await res.json();
                 if (data.success) {
-                    setUmkms(data.data);
+                    setUmkms(data.data as UmkmOption[]);
                 }
             } catch (error) {
                 console.error("Failed to fetch UMKMs:", error);
@@ -80,18 +89,18 @@ export function CertificationForm({
         formData.append("file", file);
 
         try {
-            const res = await fetch("/api/upload", {
+            const res = await fetch("/api/upload/document", {
                 method: "POST",
                 body: formData,
             });
             const data = await res.json();
-            if (data.url) {
-                form.setValue("documentUrl", data.url);
-                toast.success("File berhasil diunggah");
+            if (res.ok && data.success && data.data?.path) {
+                form.setValue("documentUrl", data.data.path);
+                toast.success("Dokumen PDF berhasil diunggah");
             } else {
-                toast.error("Gagal mengunggah file");
+                toast.error(data.message ?? "Gagal mengunggah dokumen PDF");
             }
-        } catch (error) {
+        } catch {
             toast.error("Terjadi kesalahan saat mengunggah");
         } finally {
             setIsUploading(false);
@@ -121,7 +130,7 @@ export function CertificationForm({
             } else {
                 toast.error(data.message || "Terjadi kesalahan");
             }
-        } catch (error) {
+        } catch {
             toast.error("Gagal menghubungkan ke server");
         } finally {
             setIsLoading(false);
@@ -258,7 +267,7 @@ export function CertificationForm({
                     name="documentUrl"
                     render={({ field }) => (
                         <FormItem>
-                            <FormLabel>Dokumen Sertifikat</FormLabel>
+                            <FormLabel>Dokumen Sertifikat (PDF)</FormLabel>
                             <div className="flex flex-col gap-2">
                                 {field.value ? (
                                     <div className="flex items-center justify-between p-2 rounded-md border bg-muted/50">
@@ -282,7 +291,7 @@ export function CertificationForm({
                                             className="absolute inset-0 opacity-0 cursor-pointer"
                                             onChange={handleFileUpload}
                                             disabled={isUploading}
-                                            accept=".pdf,image/*"
+                                            accept=".pdf"
                                         />
                                         <div className="flex flex-col items-center justify-center gap-1 text-center">
                                             {isUploading ? (
@@ -291,7 +300,7 @@ export function CertificationForm({
                                                 <Upload className="h-6 w-6 text-muted-foreground" />
                                             )}
                                             <p className="text-xs font-medium">Klik atau drop file di sini</p>
-                                            <p className="text-[10px] text-muted-foreground">PDF atau Gambar (Maks 5MB)</p>
+                                            <p className="text-[10px] text-muted-foreground">Dokumen PDF (Maks 10MB)</p>
                                         </div>
                                     </div>
                                 )}

@@ -314,7 +314,7 @@ export function AceshAssessmentTabs({
         description: i.description,
         weight: i.weight,
         group: i.group,
-        value: i.score?.value ?? 0,
+        value: i.score?.value ?? null,
     }));
 
     const evidenceValues = deriveEvidence(data.evidenceRecords);
@@ -362,7 +362,7 @@ export function AceshAssessmentTabs({
                         name: i.name,
                         group: i.group,
                         weight: i.weight,
-                        value: i.value,
+                        value: i.value ?? 0,
                     }))}
                     evidenceRecords={data.evidenceRecords}
                     profile={profile}

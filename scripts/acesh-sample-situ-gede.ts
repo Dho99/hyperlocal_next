@@ -1,8 +1,9 @@
 /**
  * acesh-sample-situ-gede.ts
  * --------------------------
- * Menyiapkan data sampel simulasi ACES-H untuk destinasi Situ Gede
- * (id 876716ea-b568-482a-bc92-e885c811ebce):
+ * Menyiapkan data sampel simulasi ACES-H untuk destinasi Situ Gede.
+ * Destinasi dicari berdasarkan ID, slug, atau nama; jika tidak ada, tahap
+ * ini dilewati tanpa menggagalkan seed utama.
  *   1. Setujui destinasi (status APPROVED)
  *   2. Pastikan katalog ACES-H (27 indikator + reachability) tersedia
  *   3. Isi skor 27 indikator (skenario resmi ACES-H)
@@ -27,21 +28,32 @@ const DESTINATION_ID = "876716ea-b568-482a-bc92-e885c811ebce";
 const DESTINATION_SLUG = "situ-gede";
 
 async function main() {
-    const dest = await prisma.destination.findUnique({
-        where: { id: DESTINATION_ID },
+    const dest = await prisma.destination.findFirst({
+        where: {
+            OR: [
+                { id: DESTINATION_ID },
+                { slug: DESTINATION_SLUG },
+                { slug: "situ-gede-attractions" },
+                { name: { contains: "Situ Gede", mode: "insensitive" } },
+            ],
+        },
+        orderBy: { createdAt: "asc" },
         select: { id: true, name: true, slug: true, status: true },
     });
 
-    if (!dest || dest.slug !== DESTINATION_SLUG) {
-        throw new Error(
-            `Destinasi tidak ditemukan untuk id ${DESTINATION_ID} (slug ${DESTINATION_SLUG}).`,
+    if (!dest) {
+        console.warn(
+            "Destinasi Situ Gede tidak ditemukan. Sample ACES-H dilewati.",
         );
+        return;
     }
+
+    const destinationId = dest.id;
 
     // 1) Approve destination
     if (dest.status !== "APPROVED") {
         await prisma.destination.update({
-            where: { id: DESTINATION_ID },
+            where: { id: destinationId },
             data: { status: "APPROVED" },
         });
         console.log(`✓ Destinasi disetujui: ${dest.name}`);
@@ -53,10 +65,10 @@ async function main() {
     await seedAceshCatalog();
 
     // 3) Purge existing ACES-H data for this destination
-    await prisma.aceshIndicatorScore.deleteMany({ where: { destinationId: DESTINATION_ID } });
-    await prisma.aceshEvidenceRecord.deleteMany({ where: { destinationId: DESTINATION_ID } });
-    await prisma.aceshAssessmentHistory.deleteMany({ where: { destinationId: DESTINATION_ID } });
-    await prisma.aceshAssessment.deleteMany({ where: { destinationId: DESTINATION_ID } });
+    await prisma.aceshIndicatorScore.deleteMany({ where: { destinationId } });
+    await prisma.aceshEvidenceRecord.deleteMany({ where: { destinationId } });
+    await prisma.aceshAssessmentHistory.deleteMany({ where: { destinationId } });
+    await prisma.aceshAssessment.deleteMany({ where: { destinationId } });
 
     // 4) Indicator scores (official ACES-H scenario)
     const indicators = await prisma.aceshIndicator.findMany({
@@ -80,7 +92,7 @@ async function main() {
             .findIndex((i) => i.code === indicator.code);
         const value = groupValues[orderInGroup] ?? 0;
         scores.push({
-            destinationId: DESTINATION_ID,
+            destinationId,
             indicatorId: indicator.id,
             value,
             adminValue: value,
@@ -92,13 +104,13 @@ async function main() {
     console.log(`✓ ${scores.length} skor indikator dibuat.`);
 
     // 5) Evidence records → EVC 69 → VERIFIED
-    const evidence = buildEvidenceRecords(DESTINATION_ID);
+    const evidence = buildEvidenceRecords(destinationId);
     await prisma.aceshEvidenceRecord.createMany({ data: evidence });
     console.log(`✓ ${evidence.length} rekaman evidence dibuat.`);
 
     // 6) Recalculate & persist assessment + history
     const snapshot = await calculateAndSaveAssessment(
-        DESTINATION_ID,
+        destinationId,
         undefined,
         "Sample simulasi ACES-H Situ Gede.",
     );
@@ -110,7 +122,7 @@ async function main() {
             `Faktor ${snapshot.evidenceFactor} | Terverifikasi ${snapshot.verifiedScore} | ` +
             `${snapshot.classification} (${snapshot.verificationStatus})`,
     );
-    console.log("✓ ACES-H selesai — cek UI /destinations/" + DESTINATION_ID);
+    console.log("✓ ACES-H selesai — cek UI /destinations/" + destinationId);
 }
 
 main()

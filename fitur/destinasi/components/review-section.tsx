@@ -3,12 +3,18 @@
 import { useState, useCallback, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Star, User, Loader2 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { User, Loader2 } from "lucide-react";
 import { createDestinationReview } from "@/lib/api/review";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { PublicReview } from "@/types/review";
-import { StarRating } from "@/fitur/destinasi/components/star-rating";
+import {
+    StarRatingDisplay,
+    StarRatingInput,
+} from "@/components/ui/star-rating";
+import {
+    SATISFACTION_DESCRIPTIONS,
+    SATISFACTION_LABELS,
+} from "@/lib/config/acesh-labels";
 import { formatRelativeDate } from "@/fitur/destinasi/data/destinasi-detail-data";
 
 interface ReviewSectionProps {
@@ -132,30 +138,19 @@ export function ReviewSection({
                                     Dibagikan sebagai {session.user.name}
                                 </p>
                             </div>
-                            <div className="flex items-center gap-1">
-                                {Array.from({ length: 5 }).map((_, index) => {
-                                    const value = index + 1;
-                                    return (
-                                        <button
-                                            key={value}
-                                            type="button"
-                                            onClick={() =>
-                                                setReviewRating(value)
-                                            }
-                                            className="rounded-md p-1 text-[#e7c365] transition-transform hover:scale-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                            aria-label={`${value} bintang`}
-                                        >
-                                            <Star
-                                                className={cn(
-                                                    "size-6",
-                                                    value <= reviewRating
-                                                        ? "fill-current"
-                                                        : "fill-transparent text-border",
-                                                )}
-                                            />
-                                        </button>
-                                    );
-                                })}
+                            <div>
+                                <StarRatingInput
+                                    value={reviewRating}
+                                    onChange={setReviewRating}
+                                    size="md"
+                                    labels={SATISFACTION_LABELS}
+                                    descriptions={SATISFACTION_DESCRIPTIONS}
+                                    ariaLabel="Rating destinasi"
+                                />
+                                <p className="mt-1 min-h-4 text-xs text-muted-foreground">
+                                    {SATISFACTION_LABELS[reviewRating]}:{" "}
+                                    {SATISFACTION_DESCRIPTIONS[reviewRating]}
+                                </p>
                             </div>
                         </div>
                         <textarea
@@ -217,8 +212,9 @@ export function ReviewSection({
                                             {review.user.name}
                                         </div>
                                         <div className="flex text-[#e7c365]">
-                                            <StarRating
-                                                rating={review.rating}
+                                            <StarRatingDisplay
+                                                value={review.rating}
+                                                size="sm"
                                             />
                                         </div>
                                     </div>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { deleteFacility } from "@/lib/api/facility";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
@@ -46,10 +46,36 @@ export function FacilitiesTable() {
     const [deleteTarget, setDeleteTarget] = useState<Facility | null>(null);
     const [isDeleting, setIsDeleting] = useState(false);
     const [search, setSearch] = useState("");
+    const [facilityType, setFacilityType] = useState("");
+    const [facilityTypes, setFacilityTypes] = useState<string[]>([]);
+
+    useEffect(() => {
+        let cancelled = false;
+        fetch("/api/facilities")
+            .then((response) => (response.ok ? response.json() : null))
+            .then((json) => {
+                if (cancelled || !json?.data) return;
+                const types = Array.from(
+                    new Set(
+                        (json.data as Array<{ facilityType: string | null }>)
+                            .map((item) => item.facilityType)
+                            .filter((value): value is string => Boolean(value)),
+                    ),
+                ).sort();
+                setFacilityTypes(types);
+            })
+            .catch(() => undefined);
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     const params = useMemo(
-        () => ({ search: search || undefined }),
-        [search],
+        () => ({
+            search: search || undefined,
+            facilityType: facilityType || undefined,
+        }),
+        [search, facilityType],
     );
 
     const {
@@ -113,14 +139,29 @@ export function FacilitiesTable() {
                     </Button>
                 </CardHeader>
                 <CardContent>
-                    <div className="relative mb-4 max-w-sm">
-                        <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            placeholder="Cari fasilitas..."
-                            className="pl-9"
-                            value={search}
-                            onChange={(e) => setSearch(e.target.value)}
-                        />
+                    <div className="mb-4 flex flex-wrap items-center gap-2">
+                        <div className="relative max-w-sm flex-1">
+                            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                placeholder="Cari fasilitas..."
+                                className="pl-9"
+                                value={search}
+                                onChange={(e) => setSearch(e.target.value)}
+                            />
+                        </div>
+                        <select
+                            value={facilityType}
+                            onChange={(event) => setFacilityType(event.target.value)}
+                            className="h-10 rounded-md border border-border bg-background px-3 text-sm"
+                            aria-label="Filter kategori fasilitas"
+                        >
+                            <option value="">Semua Kategori</option>
+                            {facilityTypes.map((type) => (
+                                <option key={type} value={type}>
+                                    {type}
+                                </option>
+                            ))}
+                        </select>
                     </div>
                     {facilities.length === 0 && !isLoading ? (
                         <div className="flex h-[200px] items-center justify-center rounded-lg border border-dashed">

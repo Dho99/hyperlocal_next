@@ -70,8 +70,6 @@ export default function Navbar() {
                             size="md"
                             priority
                             // fixedDark
-                            width={2000}
-                            height={448}
                         />
                     </Link>
                 </div>
@@ -163,6 +161,17 @@ export default function Navbar() {
                                             <Link href="/dashboard">
                                                 <LayoutDashboard className="h-4 w-4" />
                                                 <span>Dashboard</span>
+                                            </Link>
+                                        </DropdownMenuItem>
+                                    )}
+                                    {user.role === "manager" && (
+                                        <DropdownMenuItem
+                                            asChild
+                                            className="cursor-pointer gap-2.5 py-2.5 focus:bg-accent focus:text-accent-foreground"
+                                        >
+                                            <Link href="/kelola">
+                                                <LayoutDashboard className="h-4 w-4" />
+                                                <span>Dashboard Pengelola</span>
                                             </Link>
                                         </DropdownMenuItem>
                                     )}

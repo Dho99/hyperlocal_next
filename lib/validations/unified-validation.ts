@@ -1,5 +1,6 @@
 import { z } from "@/lib/zod";
 import { ValidationStatus } from "@/lib/generated/prisma";
+import { isPdfDocumentUrl } from "@/lib/utils/pdf-document";
 
 export const processValidationSchema = z
     .object({
@@ -15,7 +16,16 @@ export const processValidationSchema = z
         issuer: z.string().optional().nullable(),
         issuedAt: z.date().optional().nullable(),
         expiredAt: z.date().optional().nullable(),
-        documentUrl: z.string().optional().nullable().or(z.literal("")),
+        documentUrl: z
+            .string()
+            .trim()
+            .optional()
+            .nullable()
+            .or(z.literal(""))
+            .refine(
+                (value) => !value || isPdfDocumentUrl(value),
+                "Dokumen sertifikat harus berupa PDF",
+            ),
     })
     .superRefine((data, ctx) => {
         if (data.status === "APPROVED") {

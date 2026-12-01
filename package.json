@@ -7,12 +7,9 @@
         "build": "prisma generate && next build",
         "start": "next start",
         "lint": "eslint",
-        "seed:tourism": "tsx prisma/seed/seed.ts",
-        "seed:dev": "tsx prisma/seed.ts",
-        "seed:acesh-config": "tsx scripts/seed-acesh-config.ts",
+        "seed": "tsx scripts/seed-all.ts",
         "sync:images": "tsx scripts/sync-images-to-cloudinary.ts --all",
         "sync:images:dry": "tsx scripts/sync-images-to-cloudinary.ts --limit=3 --dry-run",
-        "acesh:sample": "tsx scripts/acesh-sample-situ-gede.ts",
         "recalc:acesh": "tsx scripts/recalc-acesh-all.ts",
         "import:data": "tsx scripts/import/import-all.ts",
         "test": "vitest run",
@@ -28,7 +25,7 @@
         "photos:google:apply": "tsx scripts/import-google-place-photos.ts --apply"
     },
     "prisma": {
-        "seed": "tsx prisma/seed.ts"
+        "seed": "tsx scripts/seed-all.ts"
     },
     "dependencies": {
         "@asteasolutions/zod-to-openapi": "^9.1.0",

@@ -91,7 +91,6 @@ export function HalalBadge({
                 fill
                 sizes="120px"
                 className="object-contain"
-                priority
             />
         </div>
     );

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 import {
     MapContainer,
     Marker,
@@ -20,7 +20,6 @@ import {
     type BoundsLiteral,
 } from "@/lib/maps/coverage-bounds";
 import { useActiveCoverageAreas } from "@/hooks/use-active-coverage-areas";
-import { haversineDistance } from "@/lib/utils/haversine-distance";
 import { getCategoryColor, createPinSvg } from "@/lib/config/map-categories";
 import type {
     Destination,
@@ -45,14 +44,16 @@ fixLeafletIcons();
 function MapController({
     center,
     zoom,
+    enabled = true,
 }: {
     center: [number, number];
     zoom: number;
+    enabled?: boolean;
 }) {
     const map = useMap();
     useEffect(() => {
-        map.setView(center, zoom);
-    }, [map, center, zoom]);
+        if (enabled) map.setView(center, zoom);
+    }, [map, center, zoom, enabled]);
     return null;
 }
 
@@ -109,6 +110,29 @@ function MapResizer({ isOpen }: { isOpen: boolean }) {
     return null;
 }
 
+function RadiusBoundsController({
+    latitude,
+    longitude,
+    radiusKm,
+}: {
+    latitude: number;
+    longitude: number;
+    radiusKm: number;
+}) {
+    const map = useMap();
+
+    useEffect(() => {
+        const bounds = L.latLng(latitude, longitude).toBounds(
+            Math.max(radiusKm, 1) * 2000,
+        );
+        if (bounds.isValid()) {
+            map.fitBounds(bounds, { padding: [24, 24], maxZoom: 14 });
+        }
+    }, [map, latitude, longitude, radiusKm]);
+
+    return null;
+}
+
 export default function PetaMapClient() {
     const [destinations, setDestinations] = useState<Destination[]>([]);
     const [userLocation, setUserLocation] = useState<UserLocation | null>(null);
@@ -122,9 +146,11 @@ export default function PetaMapClient() {
     );
     const [routeInfo, setRouteInfo] = useState<OsrmRouteInfo | null>(null);
     const [locationDenied, setLocationDenied] = useState(false);
-    const [loading, setLoading] = useState(true);
+    const [locating, setLocating] = useState(false);
+    const [loading, setLoading] = useState(false);
     const [selectedAreaId, setSelectedAreaId] = useState<string | null>(null);
     const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+    const requestedLocation = useRef(false);
 
     const { areas: coverageAreas, bounds: activeAreaBounds } =
         useActiveCoverageAreas();
@@ -151,50 +177,16 @@ export default function PetaMapClient() {
 
     const activeAreaId = selectedArea?.id ?? null;
 
-    useEffect(() => {
-        let cancelled = false;
-        async function fetchData() {
-            try {
-                const url = activeAreaId
-                    ? `/api/destinations?areaId=${activeAreaId}`
-                    : "/api/destinations";
-                const res = await fetch(url);
-                const json = await res.json();
-                if (!cancelled) {
-                    if (!res.ok) {
-                        throw new Error(
-                            json.error ?? "Gagal memuat data destinasi",
-                        );
-                    }
-
-                    const data = Array.isArray(json.data)
-                        ? json.data
-                        : Array.isArray(json)
-                          ? json
-                          : [];
-                    setDestinations(data);
-                }
-            } catch {
-                if (!cancelled) {
-                    setDestinations([]);
-                    toast.error("Gagal memuat data destinasi");
-                }
-            } finally {
-                if (!cancelled) setLoading(false);
-            }
-        }
-        fetchData();
-        return () => {
-            cancelled = true;
-        };
-    }, [activeAreaId]);
-
     const handleLocateMe = useCallback(() => {
         if (!navigator.geolocation) {
             toast.error("Geolokasi tidak didukung browser ini");
             setLocationDenied(true);
+            setLocating(false);
             return;
         }
+
+        setLocating(true);
+        setLocationDenied(false);
         navigator.geolocation.getCurrentPosition(
             (pos) => {
                 setUserLocation({
@@ -202,19 +194,83 @@ export default function PetaMapClient() {
                     lng: pos.coords.longitude,
                 });
                 setLocationDenied(false);
+                setLocating(false);
                 toast.success("Lokasi ditemukan");
             },
             () => {
+                setUserLocation(null);
+                setDestinations([]);
+                setLoading(false);
                 setLocationDenied(true);
+                setLocating(false);
                 toast.error(
-                    "Lokasi tidak diizinkan, gunakan pusat kota default",
+                    "Akses lokasi diperlukan untuk menampilkan destinasi di sekitar",
                 );
             },
+            { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 },
         );
     }, []);
 
+    useEffect(() => {
+        if (requestedLocation.current) return;
+        requestedLocation.current = true;
+        handleLocateMe();
+    }, [handleLocateMe]);
+
+    useEffect(() => {
+        const origin = userLocation;
+        if (!origin) return;
+        const originLatitude = origin.lat;
+        const originLongitude = origin.lng;
+
+        let cancelled = false;
+        async function fetchNearbyDestinations() {
+            setLoading(true);
+            try {
+                const params = new URLSearchParams({
+                    lat: String(originLatitude),
+                    lng: String(originLongitude),
+                });
+                if (activeAreaId) params.set("areaId", activeAreaId);
+
+                const res = await fetch(`/api/destinations/nearby?${params}`);
+                const json = await res.json();
+                if (!res.ok) {
+                    throw new Error(
+                        json.error ?? "Gagal memuat destinasi sekitar",
+                    );
+                }
+
+                if (!cancelled) {
+                    const data = Array.isArray(json.data) ? json.data : [];
+                    setDestinations(data as Destination[]);
+                }
+            } catch {
+                if (!cancelled) {
+                    setDestinations([]);
+                    toast.error("Gagal memuat destinasi sekitar");
+                }
+            } finally {
+                if (!cancelled) setLoading(false);
+            }
+        }
+
+        void fetchNearbyDestinations();
+        return () => {
+            cancelled = true;
+        };
+    }, [userLocation, activeAreaId]);
+
     const filteredDestinations = useMemo(() => {
-        let result = destinations;
+        if (!userLocation) return [];
+
+        let result = destinations.filter(
+            (d) =>
+                d.latitude != null &&
+                d.longitude != null &&
+                d.distanceKm != null &&
+                d.distanceKm <= radius,
+        );
 
         if (searchQuery) {
             const q = searchQuery.toLowerCase();
@@ -225,21 +281,10 @@ export default function PetaMapClient() {
             result = result.filter((d) => d.category?.name === activeCategory);
         }
 
-        if (userLocation) {
-            result = result.filter((d) => {
-                if (d.latitude == null || d.longitude == null) return false;
-                const dist = haversineDistance(
-                    userLocation.lat,
-                    userLocation.lng,
-                    d.latitude,
-                    d.longitude,
-                );
-                return dist <= radius;
-            });
-        }
-
-        return result;
-    }, [destinations, searchQuery, activeCategory, userLocation, radius]);
+        return result.sort(
+            (a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0),
+        );
+    }, [destinations, userLocation, radius, searchQuery, activeCategory]);
 
     const mapCenter: [number, number] = userLocation
         ? [userLocation.lat, userLocation.lng]
@@ -286,6 +331,7 @@ export default function PetaMapClient() {
                 selectedDestination={selectedDestination}
                 selectedFacilityId={selectedFacilityId}
                 locationDenied={locationDenied}
+                locating={locating}
                 coverageAreas={coverageAreas}
                 selectedAreaId={activeAreaId}
                 isSidebarOpen={isSidebarOpen}
@@ -370,13 +416,28 @@ export default function PetaMapClient() {
                 >
                     <ThemeTileLayer />
 
-                    <MapController center={mapCenter} zoom={DEFAULT_ZOOM} />
+                    <MapController
+                        center={mapCenter}
+                        zoom={DEFAULT_ZOOM}
+                        enabled={!userLocation}
+                    />
 
                     <MapBoundsController
-                        bounds={selectedAreaBounds ?? activeAreaBounds}
+                        bounds={
+                            userLocation
+                                ? null
+                                : (selectedAreaBounds ?? activeAreaBounds)
+                        }
                         destinations={filteredDestinations}
                         fitMarkers={!userLocation}
                     />
+                    {userLocation && (
+                        <RadiusBoundsController
+                            latitude={userLocation.lat}
+                            longitude={userLocation.lng}
+                            radiusKm={radius}
+                        />
+                    )}
                     <MapResizer isOpen={isSidebarOpen} />
 
                     {coverageFeatures && (
@@ -537,6 +598,39 @@ export default function PetaMapClient() {
                             });
                         })()}
                 </MapContainer>
+
+                {coverageAreas.length > 0 && (
+                    <div className="absolute right-4 top-4 z-[500] max-w-[230px] rounded-xl border border-border/70 bg-card/95 p-3 text-xs shadow-lg backdrop-blur-md">
+                        <p className="font-semibold text-foreground">
+                            Area cakupan data
+                        </p>
+                        <div className="mt-2 space-y-1.5">
+                            {coverageAreas.map((area) => (
+                                <div
+                                    key={area.id}
+                                    className="flex items-center gap-2"
+                                >
+                                    <span
+                                        className="size-2.5 shrink-0 rounded-sm border"
+                                        style={{
+                                            backgroundColor:
+                                                area.colorHex || "#047857",
+                                            borderColor:
+                                                area.colorHex || "#047857",
+                                        }}
+                                    />
+                                    <span className="text-muted-foreground">
+                                        {area.name}
+                                    </span>
+                                </div>
+                            ))}
+                        </div>
+                        <p className="mt-2 border-t border-border/60 pt-2 text-[10px] leading-4 text-muted-foreground">
+                            Warna menunjukkan batas wilayah data, bukan status
+                            bahaya.
+                        </p>
+                    </div>
+                )}
             </main>
         </div>
     );

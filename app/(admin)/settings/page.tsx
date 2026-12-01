@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Calculator, ScrollText, UserRound } from "lucide-react";
+import { Calculator, ScrollText, UserRound, Users } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ExifValidationSetting } from "@/components/admin/settings/exif-validation-setting";
 import { getExifValidationEnabled } from "@/lib/services/photo-validation-settings-service";
@@ -8,6 +8,7 @@ export default async function SettingsPage() {
     const isExifValidationEnabled = await getExifValidationEnabled();
     const settings = [
         { href: "/settings/profile", title: "Profil Admin", description: "Kelola nama, foto profil, dan kata sandi akun.", icon: UserRound },
+        { href: "/settings/users", title: "Pengguna & Pengelola", description: "Tambah akun pengelola destinasi, UMKM, dan penginapan.", icon: Users },
         { href: "/settings/acesh", title: "Bobot Scoring ACES-H", description: "Atur bobot ACES, Hyperlocal, Evidence, dan komposisi skor akhir.", icon: Calculator },
         { href: "/settings/ai-logs", title: "Log AI", description: "Lihat provider, model, status, dan latency setiap request AI.", icon: ScrollText },
     ];

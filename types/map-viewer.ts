@@ -6,12 +6,24 @@ export interface MapFacility {
     longitude: number;
 }
 
+export interface MapNearbyPoint {
+    id: string;
+    name: string;
+    slug: string;
+    latitude: number;
+    longitude: number;
+    distanceKm: number;
+    category?: string | null;
+}
+
 export interface MapDestination {
     id: string;
     name: string;
     latitude: number;
     longitude: number;
     facilities: MapFacility[];
+    umkms?: MapNearbyPoint[];
+    accommodations?: MapNearbyPoint[];
 }
 
 export interface DashboardMapDestination {

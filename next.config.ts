@@ -16,6 +16,8 @@ const csp = [
 const nextConfig: NextConfig = {
     allowedDevOrigins: ["192.168.56.1"],
     images: {
+        formats: ["image/avif", "image/webp"],
+        minimumCacheTTL: 60 * 60 * 24 * 30,
         remotePatterns: [
             { protocol: "https", hostname: "images.unsplash.com" },
             { protocol: "https", hostname: "plus.unsplash.com" },

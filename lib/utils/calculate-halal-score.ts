@@ -1,7 +1,7 @@
 import {
     ACES_FACILITY_MAP,
     MAX_ACES_COVERAGE,
-    type FacilityType,
+    normalizeFacilityType,
 } from "@/lib/config/halal-readiness";
 
 export interface WeightedFacility {
@@ -22,14 +22,14 @@ export function calculateHalalScoreFromWeights(
     const typeMaxWeight = new Map<string, number>();
 
     for (const f of facilities) {
-        const type = f.facilityType ?? "ADDITIONAL";
+        const type = normalizeFacilityType(f.facilityType);
         const current = typeMaxWeight.get(type) ?? 0;
         typeMaxWeight.set(type, Math.max(current, f.weight));
     }
 
     let total = 0;
     for (const [type, maxQuality] of typeMaxWeight.entries()) {
-        const acesCfg = ACES_FACILITY_MAP[type as FacilityType];
+        const acesCfg = ACES_FACILITY_MAP[type as keyof typeof ACES_FACILITY_MAP];
         if (acesCfg) {
             total += (maxQuality / 100) * acesCfg.weight;
         }

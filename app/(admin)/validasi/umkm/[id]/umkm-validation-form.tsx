@@ -12,7 +12,7 @@ import {
     FileText,
     X,
 } from "lucide-react";
-import { ImageDropzone } from "@/components/upload/image-dropzone";
+import { DocumentDropzone } from "@/components/upload/document-dropzone";
 
 const STATUS_OPTIONS = [
     {
@@ -388,18 +388,15 @@ export function UmkmValidationForm({
                                     </button>
                                 </div>
                             ) : (
-                                <ImageDropzone
-                                    folder="validations"
-                                    multiple={false}
-                                    maxFiles={1}
-                                    onUploadComplete={(urls) =>
-                                        setDocumentUrl(urls[0] ?? "")
+                                <DocumentDropzone
+                                    onUploadComplete={(url) =>
+                                        setDocumentUrl(url)
                                     }
                                 />
                             )}
                             <p className="mt-1 text-[10px] text-stone-400">
-                                Unggah foto atau hasil pindai sertifikat halal
-                                (maks. 5MB).
+                                Unggah dokumen sertifikat halal dalam format
+                                PDF (maks. 10MB).
                             </p>
                         </div>
 

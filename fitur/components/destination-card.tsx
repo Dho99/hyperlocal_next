@@ -24,7 +24,9 @@ export function DestinationCardComponent({
                 className="group relative block rounded-2xl border border-border/50 bg-card/70 backdrop-blur-md shadow-lg shadow-black/10 transition-all duration-300 hover:bg-card/90"
                 href={`/destinasi/${destination.slug}`}
             >
-                <HalalBadge score={destination.halalScore} />
+                <HalalBadge
+                    score={destination.aceshScore ?? destination.halalScore}
+                />
                 <div className="relative aspect-[16/10] rounded-t-2xl overflow-hidden bg-muted">
                     {destination.imageUrl ? (
                         <Image
@@ -63,6 +65,12 @@ export function DestinationCardComponent({
                     <div className="mt-4 flex items-center justify-between border-t border-border pt-3 text-[11px] font-bold uppercase tracking-wide">
                         <span className="rounded bg-accent/20 px-2 py-1 text-accent">
                             {destination.category}
+                        </span>
+                        <span className="text-muted-foreground">
+                            ACES-H{" "}
+                            {destination.aceshScore != null
+                                ? destination.aceshScore.toFixed(1)
+                                : "-"}
                         </span>
                     </div>
                 </div>

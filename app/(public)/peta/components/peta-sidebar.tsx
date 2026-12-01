@@ -19,6 +19,7 @@ import {
     getCategoryColor,
     getAllCategoryNames,
 } from "@/lib/config/map-categories";
+import { haversineDistance } from "@/lib/utils/haversine-distance";
 import type { UserLocation } from "./peta-types";
 
 const RADIUS_PRESETS = [1, 3, 5, 10, 25] as const;
@@ -39,6 +40,7 @@ interface PetaSidebarProps {
     selectedDestination: Destination | null;
     selectedFacilityId: string | null;
     locationDenied: boolean;
+    locating: boolean;
     coverageAreas: CoverageArea[];
     selectedAreaId: string | null;
     onRadiusChange: (km: number) => void;
@@ -60,6 +62,7 @@ export default function PetaSidebar({
     selectedDestination,
     selectedFacilityId,
     locationDenied,
+    locating,
     coverageAreas,
     selectedAreaId,
     onRadiusChange,
@@ -81,6 +84,23 @@ export default function PetaSidebar({
         if (activeCategory && d.category?.name !== activeCategory) return false;
         return true;
     });
+
+    const distanceFor = (destination: Destination): number | null => {
+        if (destination.distanceKm != null) return destination.distanceKm;
+        if (
+            !userLocation ||
+            destination.latitude == null ||
+            destination.longitude == null
+        ) {
+            return null;
+        }
+        return haversineDistance(
+            userLocation.lat,
+            userLocation.lng,
+            destination.latitude,
+            destination.longitude,
+        );
+    };
 
     if (selectedDestination) {
         const d = selectedDestination;
@@ -240,10 +260,14 @@ export default function PetaSidebar({
                         variant="outline"
                         size="sm"
                         onClick={onLocateMe}
-                        disabled={locationDenied}
+                        disabled={locating}
                     >
                         <Navigation className="size-3.5" />
-                        {userLocation ? "Lokasi Saya" : "Cari Saya"}
+                        {locating
+                            ? "Mencari Lokasi..."
+                            : userLocation
+                              ? "Lokasi Saya"
+                              : "Aktifkan Lokasi"}
                     </Button>
                 </div>
 
@@ -281,10 +305,32 @@ export default function PetaSidebar({
                     </div>
                 )}
 
-                {locationDenied && (
-                    <p className="text-xs text-amber-400">
-                        Lokasi tidak diizinkan. Gunakan pusat kota default.
-                    </p>
+                {!userLocation && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-800">
+                        <p className="font-medium">
+                            {locating
+                                ? "Meminta akses lokasi..."
+                                : locationDenied
+                                  ? "Akses lokasi ditolak."
+                                  : "Lokasi belum aktif."}
+                        </p>
+                        <p className="mt-1">
+                            {locationDenied
+                                ? "Aktifkan izin lokasi di browser, lalu coba lagi untuk melihat destinasi di sekitar."
+                                : "Aktifkan lokasi untuk mencari destinasi berdasarkan radius."}
+                        </p>
+                        {!locating && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                className="mt-2 w-full"
+                                onClick={onLocateMe}
+                            >
+                                <Navigation className="size-3.5" />
+                                {locationDenied ? "Coba Lagi" : "Aktifkan Lokasi"}
+                            </Button>
+                        )}
+                    </div>
                 )}
 
                 <div>
@@ -377,19 +423,26 @@ export default function PetaSidebar({
             </div>
 
             <div className="shrink-0 border-b border-border px-4 py-2 text-xs font-medium text-muted-foreground">
-                {filteredDestinations.length} destinasi ditemukan
+                {locating
+                    ? "Mencari lokasi..."
+                    : userLocation
+                      ? `${filteredDestinations.length} destinasi dalam radius ${radius} km`
+                      : "Lokasi belum aktif"}
             </div>
 
             <ScrollArea className="flex-1 min-h-0">
                 <div className="divide-y divide-border">
                     {filteredDestinations.length === 0 && (
-                        <div className="flex flex-col items-center justify-center py-12 text-center text-sm text-muted-foreground">
+                        <div className="flex flex-col items-center justify-center px-6 py-12 text-center text-sm text-muted-foreground">
                             <MapPin className="mb-2 size-8 opacity-40" />
-                            Tidak ada destinasi ditemukan
+                            {!userLocation
+                                ? "Aktifkan lokasi untuk menampilkan destinasi di sekitar Anda."
+                                : `Tidak ada destinasi dalam radius ${radius} km. Coba perbesar radius atau ubah kategori.`}
                         </div>
                     )}
                     {filteredDestinations.map((d) => {
                         const color = getCategoryColor(d.category?.name);
+                        const distanceKm = distanceFor(d);
                         return (
                             <button
                                 key={d.id}
@@ -397,9 +450,16 @@ export default function PetaSidebar({
                                 onClick={() => onDestinationSelect(d)}
                                 className="w-full px-4 py-3 text-left transition hover:bg-accent/10"
                             >
-                                <p className="text-sm font-medium text-foreground">
-                                    {d.name}
-                                </p>
+                                <div className="flex items-start justify-between gap-2">
+                                    <p className="text-sm font-medium text-foreground">
+                                        {d.name}
+                                    </p>
+                                    {distanceKm != null && (
+                                        <span className="shrink-0 text-xs font-medium text-accent">
+                                            {distanceKm.toFixed(1)} km
+                                        </span>
+                                    )}
+                                </div>
                                 <div className="mt-1 flex items-center gap-2">
                                     {d.category?.name && (
                                         <Badge

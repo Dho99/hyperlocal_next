@@ -6,6 +6,14 @@ export async function getDestinations() {
   return response.data.data;
 }
 
+/** Load lightweight destination options for relation pickers. */
+export async function getDestinationOptions() {
+  const response = await api.get<{
+    data: Pick<Destination, "id" | "name" | "slug">[];
+  }>("/destinations/options");
+  return response.data.data;
+}
+
 export async function getDestination(id: string) {
   const response = await api.get<{ data: Destination }>(`/destinations/${id}`);
   return response.data.data;

@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@/lib/generated/prisma";
+import { parseCoordinate } from "@/lib/utils/parse-coordinate";
 
 export type ImportType = "destination" | "umkm" | "accommodation" | "facility";
 
@@ -12,6 +13,35 @@ export interface ImportError {
 export interface ImportResult {
   inserted: number;
   total: number;
+  errors: ImportError[];
+}
+
+export interface ImportPreviewRow {
+  rowNum: number;
+  data: Record<string, string>;
+  errors: ImportError[];
+}
+
+export interface ImportPreviewResult {
+  type: ImportType;
+  total: number;
+  validCount: number;
+  previewLimit: number;
+  limitExceeded: boolean;
+  rows: ImportPreviewRow[];
+  errors: ImportError[];
+  categories: string[];
+}
+
+export const IMPORT_PREVIEW_LIMIT = 20;
+
+export interface ParsedImportRow {
+  rowNum: number;
+  data: Record<string, string>;
+}
+
+interface ImportPreparation<TCreate> {
+  toInsert: TCreate[];
   errors: ImportError[];
 }
 
@@ -36,7 +66,7 @@ const UMKM_COLUMNS = [
   { key: "latitude", label: "Latitude" },
   { key: "longitude", label: "Longitude" },
   { key: "description", label: "Deskripsi" },
-  { key: "categoryName", label: "Kategori" },
+  { key: "categoryName", label: "Kategori*" },
   { key: "coverageAreaName", label: "Wilayah Cakupan" },
   { key: "destinationName", label: "Destinasi Terkait" },
 ] as const;
@@ -64,12 +94,9 @@ const FACILITY_COLUMNS = [
   { key: "longitude", label: "Longitude" },
 ] as const;
 
-const SAMPLE_ROW: Record<ImportType, string> = {
-  destination: "Pantai Indah Permai",
-  umkm: "Warung Makan Barokah",
-  accommodation: "Hotel Syariah Lombok",
-  facility: "Mushola",
-};
+function isRowNumberName(value?: string): boolean {
+  return Boolean(value && /^\d+$/.test(value.trim()));
+}
 
 // ─── Header aliases & sheet resolution ───────────────────────────────────────
 // The admin UI accepts one .xlsx per type, but legacy combined workbooks
@@ -81,13 +108,26 @@ function normalizeImportHeader(header: string): string {
 }
 
 const IMPORT_HEADER_ALIASES: Record<string, string[]> = {
-  name: ["namadestinasi", "namaumkm", "namapenginapan", "namafasilitas", "nama", "name"],
+  name: [
+    "namadestinasi",
+    "namaumkm",
+    "namapenginapan",
+    "namafasilitas",
+    "namakuliner",
+    "namarestoran",
+    "namahotel",
+    "namacafe",
+    "destinasiwisata",
+    "nama",
+    "name",
+    "cafe",
+  ],
   address: ["alamat", "address"],
   city: ["kota", "city", "kabupatenkota"],
   province: ["provinsi", "province"],
   latitude: ["latitude", "lat", "lintang"],
   longitude: ["longitude", "long", "lon", "bujur"],
-  description: ["deskripsi", "description"],
+  description: ["deskripsi", "description", "keterangan"],
   categoryName: ["kategori", "category", "categoryname"],
   coverageAreaName: ["wilayahcakupan", "wilayah", "coveragearea", "coverageareaname"],
   owner: ["pemilik", "owner", "namapemilik"],
@@ -115,6 +155,29 @@ export function buildHeaderIndex(headers: string[]): Map<string, number> {
     }
   });
   return index;
+}
+
+const MAX_HEADER_SCAN_ROWS = 10;
+
+/**
+ * Find the header row within the first rows of a sheet. Older workbooks
+ * often put a title or blank row above the table header; the official
+ * template still has its header in row 1.
+ *
+ * Exported for testing/reuse.
+ */
+export function findImportHeaderRow(rows: string[][]): {
+  headerRow: number;
+  headerIndex: Map<string, number>;
+} | null {
+  const limit = Math.min(rows.length, MAX_HEADER_SCAN_ROWS);
+  for (let i = 0; i < limit; i++) {
+    const headerIndex = buildHeaderIndex(rows[i] ?? []);
+    if (headerIndex.has("name")) {
+      return { headerRow: i + 1, headerIndex };
+    }
+  }
+  return null;
 }
 
 const IMPORT_SHEET_CANDIDATES: Record<ImportType, string[]> = {
@@ -272,63 +335,6 @@ export async function generateTemplate(
   headerRow.alignment = { horizontal: "center", vertical: "middle" };
   headerRow.height = 24;
 
-  // Sample row
-  if (type === "destination") {
-    dataSheet.addRow([
-      SAMPLE_ROW.destination,
-      "Jl. Pantai No. 1",
-      "Lombok",
-      "Nusa Tenggara Barat",
-      "-8.650979",
-      "116.324134",
-      "Destinasi wisata pantai yang indah",
-      categories[0]?.name ?? "",
-      coverageAreas[0]?.name ?? "",
-    ]);
-  } else if (type === "umkm") {
-    dataSheet.addRow([
-      SAMPLE_ROW.umkm,
-      "Ahmad Fauzi",
-      "Jl. Pasar No. 5",
-      "081234567890",
-      "25000",
-      "-8.650979",
-      "116.324134",
-      "Warung makan halal dengan menu khas daerah",
-      categories[0]?.name ?? "",
-      coverageAreas[0]?.name ?? "",
-      "",
-    ]);
-  } else if (type === "facility") {
-    dataSheet.addRow([
-      SAMPLE_ROW.facility,
-      "Tempat sholat bagi wisatawan",
-      "MOSQUE",
-      "10",
-      "5.0",
-      "-8.650979",
-      "116.324134",
-    ]);
-  } else {
-    dataSheet.addRow([
-      SAMPLE_ROW.accommodation,
-      "Jl. Senggigi No. 10",
-      "Lombok",
-      "Nusa Tenggara Barat",
-      "0370-12345",
-      "https://hotelsyariah.com",
-      "350000",
-      "-8.650979",
-      "116.324134",
-      "Hotel berbasis syariah dengan fasilitas lengkap",
-    ]);
-  }
-
-  // Style sample row as hint (italic gray)
-  const sampleRow = dataSheet.getRow(2);
-  sampleRow.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFF3F4F6" } };
-  sampleRow.font = { italic: true, color: { argb: "FF9CA3AF" } };
-
   // Column widths
   columns.forEach((col, i) => {
     dataSheet.getColumn(i + 1).width = Math.max(col.label.length + 4, 22);
@@ -347,17 +353,23 @@ export async function generateTemplate(
       catSheet.getCell(`A${i + 1}`).value = c.name;
     });
 
+    const categoryRange = `'_Kategori'!$A$1:$A$${categories.length}`;
+    workbook.definedNames.add(categoryRange, "KategoriUMKM");
+
     const catColIndex = columns.findIndex((c) => c.key === "categoryName") + 1;
     if (catColIndex > 0) {
       const letter = columnLetter(catColIndex);
-      for (let row = 2; row <= 500; row++) {
+      for (let row = 2; row <= 1000; row++) {
         dataSheet.getCell(`${letter}${row}`).dataValidation = {
           type: "list",
           allowBlank: true,
-          formulae: [`_Kategori!$A$1:$A$${categories.length}`],
+          formulae: ["KategoriUMKM"],
           showErrorMessage: true,
           errorTitle: "Kategori tidak valid",
           error: "Pilih kategori dari daftar yang tersedia",
+          promptTitle: "Kategori",
+          prompt: "Pilih salah satu kategori UMKM yang tersedia.",
+          showInputMessage: true,
         };
       }
     }
@@ -392,10 +404,10 @@ export async function generateTemplate(
 
 // ─── Import Parsing ───────────────────────────────────────────────────────────
 
-export async function parseAndImport(
+async function extractImportRows(
   buffer: Buffer,
   type: ImportType
-): Promise<ImportResult> {
+): Promise<{ rows: ParsedImportRow[]; sheetError: ImportError | null }> {
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   const ExcelJS = require("exceljs");
   const workbook = new ExcelJS.Workbook();
@@ -407,9 +419,8 @@ export async function parseAndImport(
   } | undefined;
   if (!sheet) {
     return {
-      inserted: 0,
-      total: 0,
-      errors: [{ row: 0, field: "-", message: "Sheet 'Data' tidak ditemukan dalam file" }],
+      rows: [],
+      sheetError: { row: 0, field: "-", message: "Sheet 'Data' tidak ditemukan dalam file" },
     };
   }
 
@@ -422,56 +433,249 @@ export async function parseAndImport(
           ? FACILITY_COLUMNS
           : ACCOMMODATION_COLUMNS;
 
-  // Determine start row — skip sample row if present
-  let startRow = 2;
-  const row2First = getCellValue(sheet.getRow(2).getCell(1).value);
-  if (row2First === SAMPLE_ROW[type]) {
-    startRow = 3;
+  const scanRows: string[][] = [];
+  const scanLimit = Math.min(sheet.rowCount, MAX_HEADER_SCAN_ROWS);
+  for (let r = 1; r <= scanLimit; r++) {
+    const row = sheet.getRow(r);
+    const width = Math.max(row.cellCount, columns.length);
+    const cells: string[] = [];
+    for (let i = 1; i <= width; i++) {
+      cells.push(getCellValue(row.getCell(i).value));
+    }
+    scanRows.push(cells);
   }
 
-  // Header-based mapping: match row-1 labels to import keys so column order
-  // and extra dataset columns (e.g. Ikon, Destinasi Terkait) don't break parsing.
-  // Falls back to positional mapping for files without a recognizable header.
-  const headerRow = sheet.getRow(1);
-  const headers: string[] = [];
-  const headerWidth = Math.max(headerRow.cellCount, columns.length);
-  for (let i = 1; i <= headerWidth; i++) {
-    headers.push(getCellValue(headerRow.getCell(i).value));
+  const detected = findImportHeaderRow(scanRows);
+  if (!detected) {
+    return {
+      rows: [],
+      sheetError: {
+        row: 1,
+        field: "Header",
+        message:
+          "Baris header tidak ditemukan pada 10 baris pertama. Pastikan ada kolom Nama, Nama UMKM, Nama Destinasi, Nama Penginapan, atau Nama Fasilitas.",
+      },
+    };
   }
-  const headerIndex = buildHeaderIndex(headers);
-  const useHeaderMapping = headerIndex.size > 0;
 
-  // Parse rows
-  const parsed: { rowNum: number; data: Record<string, string> }[] = [];
+  const { headerRow, headerIndex } = detected;
+  const parsed: ParsedImportRow[] = [];
 
-  for (let r = startRow; r <= sheet.rowCount; r++) {
+  for (let r = headerRow + 1; r <= sheet.rowCount; r++) {
     const row = sheet.getRow(r);
     const record: Record<string, string> = {};
 
-    if (useHeaderMapping) {
-      for (const col of columns) {
-        const idx = headerIndex.get(col.key);
-        if (idx === undefined) continue;
-        const val = getCellValue(row.getCell(idx + 1).value).trim();
-        if (val) record[col.key] = val;
-      }
-    } else {
-      columns.forEach((col, i) => {
-        const val = getCellValue(row.getCell(i + 1).value).trim();
-        if (val) record[col.key] = val;
-      });
+    for (const col of columns) {
+      const idx = headerIndex.get(col.key);
+      if (idx === undefined) continue;
+      const val = getCellValue(row.getCell(idx + 1).value).trim();
+      if (val) record[col.key] = val;
     }
 
-    // Only include rows that have a name value
     if (record.name) {
       parsed.push({ rowNum: r, data: record });
     }
   }
 
-  if (type === "destination") return importDestinations(parsed);
-  if (type === "umkm") return importUmkms(parsed);
-  if (type === "facility") return importFacilities(parsed);
-  return importAccommodations(parsed);
+  return { rows: parsed, sheetError: null };
+}
+
+function prepareImportRows(
+  rows: ParsedImportRow[],
+  type: ImportType
+): Promise<
+  ImportPreparation<
+    | Prisma.DestinationCreateManyInput
+    | Prisma.UmkmCreateManyInput
+    | Prisma.AccommodationCreateManyInput
+    | Prisma.HalalFacilityCreateManyInput
+  >
+> {
+  if (type === "destination") {
+    return prepareDestinations(rows) as Promise<
+      ImportPreparation<
+        | Prisma.DestinationCreateManyInput
+        | Prisma.UmkmCreateManyInput
+        | Prisma.AccommodationCreateManyInput
+        | Prisma.HalalFacilityCreateManyInput
+      >
+    >;
+  }
+  if (type === "umkm") {
+    return prepareUmkms(rows) as Promise<
+      ImportPreparation<
+        | Prisma.DestinationCreateManyInput
+        | Prisma.UmkmCreateManyInput
+        | Prisma.AccommodationCreateManyInput
+        | Prisma.HalalFacilityCreateManyInput
+      >
+    >;
+  }
+  if (type === "facility") {
+    return prepareFacilities(rows) as Promise<
+      ImportPreparation<
+        | Prisma.DestinationCreateManyInput
+        | Prisma.UmkmCreateManyInput
+        | Prisma.AccommodationCreateManyInput
+        | Prisma.HalalFacilityCreateManyInput
+      >
+    >;
+  }
+  return prepareAccommodations(rows) as Promise<
+    ImportPreparation<
+      | Prisma.DestinationCreateManyInput
+      | Prisma.UmkmCreateManyInput
+      | Prisma.AccommodationCreateManyInput
+      | Prisma.HalalFacilityCreateManyInput
+    >
+  >;
+}
+
+export async function previewImport(
+  buffer: Buffer,
+  type: ImportType
+): Promise<ImportPreviewResult> {
+  const { rows, sheetError } = await extractImportRows(buffer, type);
+  const categories = await getPreviewCategories(type);
+
+  if (sheetError) {
+    return {
+      type,
+      total: 0,
+      validCount: 0,
+      previewLimit: IMPORT_PREVIEW_LIMIT,
+      limitExceeded: false,
+      rows: [],
+      errors: [sheetError],
+      categories,
+    };
+  }
+
+  if (rows.length > IMPORT_PREVIEW_LIMIT) {
+    return {
+      type,
+      total: rows.length,
+      validCount: 0,
+      previewLimit: IMPORT_PREVIEW_LIMIT,
+      limitExceeded: true,
+      rows: [],
+      errors: [],
+      categories,
+    };
+  }
+
+  const preparation = await prepareImportRows(rows, type);
+  const previewRows = rows.map((row) => ({
+    ...row,
+    errors: preparation.errors.filter((error) => error.row === row.rowNum),
+  }));
+
+  return {
+    type,
+    total: rows.length,
+    validCount: previewRows.filter((row) => row.errors.length === 0).length,
+    previewLimit: IMPORT_PREVIEW_LIMIT,
+    limitExceeded: false,
+    rows: previewRows,
+    errors: preparation.errors,
+    categories,
+  };
+}
+
+async function getPreviewCategories(type: ImportType): Promise<string[]> {
+  if (type === "destination") {
+    const categories = await prisma.category.findMany({
+      where: { type: "DESTINATION" },
+      select: { name: true },
+      orderBy: { name: "asc" },
+    });
+    return categories.map((category) => category.name);
+  }
+  if (type === "umkm") {
+    const categories = await prisma.category.findMany({
+      where: { type: "UMKM" },
+      select: { name: true },
+      orderBy: { name: "asc" },
+    });
+    return categories.map((category) => category.name);
+  }
+  return [];
+}
+
+export async function commitImportRows(
+  type: ImportType,
+  rows: ParsedImportRow[]
+): Promise<ImportResult> {  const preparation = await prepareImportRows(rows, type);
+  if (preparation.errors.length > 0) {
+    return { inserted: 0, total: rows.length, errors: preparation.errors };
+  }
+
+  let inserted = 0;
+  if (type === "destination") {
+    const result = await prisma.destination.createMany({
+      data: preparation.toInsert as Prisma.DestinationCreateManyInput[],
+      skipDuplicates: true,
+    });
+    inserted = result.count;
+  } else if (type === "umkm") {
+    const result = await prisma.umkm.createMany({
+      data: preparation.toInsert as Prisma.UmkmCreateManyInput[],
+      skipDuplicates: true,
+    });
+    inserted = result.count;
+  } else if (type === "facility") {
+    const result = await prisma.halalFacility.createMany({
+      data: preparation.toInsert as Prisma.HalalFacilityCreateManyInput[],
+    });
+    inserted = result.count;
+  } else {
+    const result = await prisma.accommodation.createMany({
+      data: preparation.toInsert as Prisma.AccommodationCreateManyInput[],
+      skipDuplicates: true,
+    });
+    inserted = result.count;
+  }
+
+  return { inserted, total: rows.length, errors: [] };
+}
+
+export async function parseAndImport(
+  buffer: Buffer,
+  type: ImportType
+): Promise<ImportResult> {
+  const { rows, sheetError } = await extractImportRows(buffer, type);
+  if (sheetError) {
+    return { inserted: 0, total: 0, errors: [sheetError] };
+  }
+
+  const preparation = await prepareImportRows(rows, type);
+  let inserted = 0;
+  if (type === "destination") {
+    const result = await prisma.destination.createMany({
+      data: preparation.toInsert as Prisma.DestinationCreateManyInput[],
+      skipDuplicates: true,
+    });
+    inserted = result.count;
+  } else if (type === "umkm") {
+    const result = await prisma.umkm.createMany({
+      data: preparation.toInsert as Prisma.UmkmCreateManyInput[],
+      skipDuplicates: true,
+    });
+    inserted = result.count;
+  } else if (type === "facility") {
+    const result = await prisma.halalFacility.createMany({
+      data: preparation.toInsert as Prisma.HalalFacilityCreateManyInput[],
+    });
+    inserted = result.count;
+  } else {
+    const result = await prisma.accommodation.createMany({
+      data: preparation.toInsert as Prisma.AccommodationCreateManyInput[],
+      skipDuplicates: true,
+    });
+    inserted = result.count;
+  }
+
+  return { inserted, total: rows.length, errors: preparation.errors };
 }
 
 // ─── Per-entity import ────────────────────────────────────────────────────────
@@ -489,9 +693,9 @@ async function makeUniqueSlug(base: string, taken: Set<string>): Promise<string>
   return final;
 }
 
-async function importDestinations(
+async function prepareDestinations(
   rows: { rowNum: number; data: Record<string, string> }[]
-): Promise<ImportResult> {
+): Promise<ImportPreparation<Prisma.DestinationCreateManyInput>> {
   const errors: ImportError[] = [];
 
   const [categories, coverageAreas, existing] = await Promise.all([
@@ -509,6 +713,10 @@ async function importDestinations(
   for (const { rowNum, data } of rows) {
     if (!data.name) {
       errors.push({ row: rowNum, field: "Nama Destinasi", message: "Wajib diisi" });
+      continue;
+    }
+    if (isRowNumberName(data.name)) {
+      errors.push({ row: rowNum, field: "Nama Destinasi", message: "Tidak boleh berisi nomor baris Excel" });
       continue;
     }
     if (!data.categoryName) {
@@ -532,15 +740,15 @@ async function importDestinations(
       coverageAreaId = found;
     }
 
-    const latitude = data.latitude ? parseFloat(data.latitude) : null;
-    const longitude = data.longitude ? parseFloat(data.longitude) : null;
+    const latitude = parseCoordinate(data.latitude);
+    const longitude = parseCoordinate(data.longitude);
 
-    if (data.latitude && (isNaN(latitude!) || latitude! < -90 || latitude! > 90)) {
-      errors.push({ row: rowNum, field: "Latitude", message: "Nilai tidak valid (contoh: -8.650979)" });
+    if (data.latitude && (latitude == null || latitude < -90 || latitude > 90)) {
+      errors.push({ row: rowNum, field: "Latitude", message: `Nilai tidak valid: "${data.latitude}" (contoh: -8.650979 atau -8,650979)` });
       continue;
     }
-    if (data.longitude && (isNaN(longitude!) || longitude! < -180 || longitude! > 180)) {
-      errors.push({ row: rowNum, field: "Longitude", message: "Nilai tidak valid (contoh: 116.324134)" });
+    if (data.longitude && (longitude == null || longitude < -180 || longitude > 180)) {
+      errors.push({ row: rowNum, field: "Longitude", message: `Nilai tidak valid: "${data.longitude}" (contoh: 116.324134 atau 116,324134)` });
       continue;
     }
 
@@ -560,18 +768,12 @@ async function importDestinations(
     });
   }
 
-  let inserted = 0;
-  if (toInsert.length > 0) {
-    const result = await prisma.destination.createMany({ data: toInsert, skipDuplicates: true });
-    inserted = result.count;
-  }
-
-  return { inserted, total: rows.length, errors };
+  return { toInsert, errors };
 }
 
-async function importUmkms(
+async function prepareUmkms(
   rows: { rowNum: number; data: Record<string, string> }[]
-): Promise<ImportResult> {
+): Promise<ImportPreparation<Prisma.UmkmCreateManyInput>> {
   const errors: ImportError[] = [];
 
   const [categories, coverageAreas, destinations, existing] = await Promise.all([
@@ -593,17 +795,21 @@ async function importUmkms(
       errors.push({ row: rowNum, field: "Nama UMKM", message: "Wajib diisi" });
       continue;
     }
+    if (isRowNumberName(data.name)) {
+      errors.push({ row: rowNum, field: "Nama UMKM", message: "Tidak boleh berisi nomor baris Excel" });
+      continue;
+    }
     // Owner is optional: empty values are stored as NULL (no placeholder).
     const owner = data.owner?.trim() ? data.owner : null;
 
-    let categoryId: string | null = null;
-    if (data.categoryName) {
-      const found = catMap.get(data.categoryName.toLowerCase());
-      if (!found) {
-        errors.push({ row: rowNum, field: "Kategori", message: `"${data.categoryName}" tidak ditemukan` });
-        continue;
-      }
-      categoryId = found;
+    if (!data.categoryName) {
+      errors.push({ row: rowNum, field: "Kategori", message: "Wajib dipilih" });
+      continue;
+    }
+    const categoryId = catMap.get(data.categoryName.toLowerCase());
+    if (!categoryId) {
+      errors.push({ row: rowNum, field: "Kategori", message: `"${data.categoryName}" tidak ditemukan` });
+      continue;
     }
 
     let coverageAreaId: string | null = null;
@@ -620,12 +826,16 @@ async function importUmkms(
       ? (destMap.get(data.destinationName.toLowerCase()) ?? null)
       : null;
 
-    const latitude = data.latitude ? parseFloat(data.latitude) : null;
-    const longitude = data.longitude ? parseFloat(data.longitude) : null;
+    const latitude = parseCoordinate(data.latitude);
+    const longitude = parseCoordinate(data.longitude);
     const estimatedCost = data.estimatedCost ? parseFloat(data.estimatedCost) : null;
 
-    if (data.latitude && isNaN(latitude!)) {
-      errors.push({ row: rowNum, field: "Latitude", message: "Nilai tidak valid" });
+    if (data.latitude && (latitude == null || latitude < -90 || latitude > 90)) {
+      errors.push({ row: rowNum, field: "Latitude", message: `Nilai tidak valid: "${data.latitude}" (contoh: -8.650979 atau -8,650979)` });
+      continue;
+    }
+    if (data.longitude && (longitude == null || longitude < -180 || longitude > 180)) {
+      errors.push({ row: rowNum, field: "Longitude", message: `Nilai tidak valid: "${data.longitude}" (contoh: 116.324134 atau 116,324134)` });
       continue;
     }
 
@@ -647,18 +857,12 @@ async function importUmkms(
     });
   }
 
-  let inserted = 0;
-  if (toInsert.length > 0) {
-    const result = await prisma.umkm.createMany({ data: toInsert, skipDuplicates: true });
-    inserted = result.count;
-  }
-
-  return { inserted, total: rows.length, errors };
+  return { toInsert, errors };
 }
 
-async function importAccommodations(
+async function prepareAccommodations(
   rows: { rowNum: number; data: Record<string, string> }[]
-): Promise<ImportResult> {
+): Promise<ImportPreparation<Prisma.AccommodationCreateManyInput>> {
   const errors: ImportError[] = [];
 
   const existing = await prisma.accommodation.findMany({ select: { slug: true } });
@@ -671,13 +875,21 @@ async function importAccommodations(
       errors.push({ row: rowNum, field: "Nama Penginapan", message: "Wajib diisi" });
       continue;
     }
+    if (isRowNumberName(data.name)) {
+      errors.push({ row: rowNum, field: "Nama Penginapan", message: "Tidak boleh berisi nomor baris Excel" });
+      continue;
+    }
 
-    const latitude = data.latitude ? parseFloat(data.latitude) : null;
-    const longitude = data.longitude ? parseFloat(data.longitude) : null;
+    const latitude = parseCoordinate(data.latitude);
+    const longitude = parseCoordinate(data.longitude);
     const estimatedCost = data.estimatedCost ? parseFloat(data.estimatedCost) : null;
 
-    if (data.latitude && isNaN(latitude!)) {
-      errors.push({ row: rowNum, field: "Latitude", message: "Nilai tidak valid" });
+    if (data.latitude && (latitude == null || latitude < -90 || latitude > 90)) {
+      errors.push({ row: rowNum, field: "Latitude", message: `Nilai tidak valid: "${data.latitude}" (contoh: -8.650979 atau -8,650979)` });
+      continue;
+    }
+    if (data.longitude && (longitude == null || longitude < -180 || longitude > 180)) {
+      errors.push({ row: rowNum, field: "Longitude", message: `Nilai tidak valid: "${data.longitude}" (contoh: 116.324134 atau 116,324134)` });
       continue;
     }
 
@@ -698,24 +910,22 @@ async function importAccommodations(
     });
   }
 
-  let inserted = 0;
-  if (toInsert.length > 0) {
-    const result = await prisma.accommodation.createMany({ data: toInsert, skipDuplicates: true });
-    inserted = result.count;
-  }
-
-  return { inserted, total: rows.length, errors };
+  return { toInsert, errors };
 }
 
-async function importFacilities(
+async function prepareFacilities(
   rows: { rowNum: number; data: Record<string, string> }[]
-): Promise<ImportResult> {
+): Promise<ImportPreparation<Prisma.HalalFacilityCreateManyInput>> {
   const errors: ImportError[] = [];
   const toInsert: Prisma.HalalFacilityCreateManyInput[] = [];
 
   for (const { rowNum, data } of rows) {
     if (!data.name) {
       errors.push({ row: rowNum, field: "Nama Fasilitas", message: "Wajib diisi" });
+      continue;
+    }
+    if (isRowNumberName(data.name)) {
+      errors.push({ row: rowNum, field: "Nama Fasilitas", message: "Tidak boleh berisi nomor baris Excel" });
       continue;
     }
 
@@ -731,15 +941,15 @@ async function importFacilities(
       continue;
     }
 
-    const latitude = data.latitude ? parseFloat(data.latitude) : null;
-    const longitude = data.longitude ? parseFloat(data.longitude) : null;
+    const latitude = parseCoordinate(data.latitude);
+    const longitude = parseCoordinate(data.longitude);
 
-    if (data.latitude && (isNaN(latitude!) || latitude! < -90 || latitude! > 90)) {
-      errors.push({ row: rowNum, field: "Latitude", message: "Nilai tidak valid (contoh: -7.326689)" });
+    if (data.latitude && (latitude == null || latitude < -90 || latitude > 90)) {
+      errors.push({ row: rowNum, field: "Latitude", message: `Nilai tidak valid: "${data.latitude}" (contoh: -7.326689 atau -7,326689)` });
       continue;
     }
-    if (data.longitude && (isNaN(longitude!) || longitude! < -180 || longitude! > 180)) {
-      errors.push({ row: rowNum, field: "Longitude", message: "Nilai tidak valid (contoh: 108.224194)" });
+    if (data.longitude && (longitude == null || longitude < -180 || longitude > 180)) {
+      errors.push({ row: rowNum, field: "Longitude", message: `Nilai tidak valid: "${data.longitude}" (contoh: 108.224194 atau 108,224194)` });
       continue;
     }
 
@@ -754,11 +964,5 @@ async function importFacilities(
     });
   }
 
-  let inserted = 0;
-  if (toInsert.length > 0) {
-    const result = await prisma.halalFacility.createMany({ data: toInsert });
-    inserted = result.count;
-  }
-
-  return { inserted, total: rows.length, errors };
+  return { toInsert, errors };
 }

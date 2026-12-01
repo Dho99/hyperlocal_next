@@ -127,34 +127,6 @@ export function AceshLayersSection({ assessment }: { assessment: PublicAceshLaye
                                     style={{ width: `${Math.max(0, Math.min(100, score ?? 0))}%` }}
                                 />
                             </div>
-
-                            {layer.key === "evidence" && (
-                                <div className="mt-2 space-y-1 text-xs text-muted-foreground">
-                                    {assessment.evidenceFactor != null && (
-                                        <p>
-                                            Faktor bukti: {assessment.evidenceFactor.toFixed(3)} —
-                                            skor akhir = skor dasar × faktor bukti.
-                                        </p>
-                                    )}
-                                    {(assessment.communityEvidenceCount ?? 0) > 0 && (
-                                        <p>
-                                            EVC gabungan:{" "}
-                                            {assessment.officialEvidenceCount ?? 0} bukti resmi +{" "}
-                                            {assessment.communityEvidenceCount} penilaian pengunjung
-                                            {assessment.communityEvidenceScore != null
-                                                ? ` (rata-rata komunitas ${assessment.communityEvidenceScore.toFixed(1)}/100)`
-                                                : ""}
-                                            .
-                                        </p>
-                                    )}
-                                    {assessment.verificationStatus !== "VERIFIED" && (
-                                        <p>
-                                            Status masih sementara; verifikasi resmi tetap memerlukan
-                                            minimal satu bukti resmi.
-                                        </p>
-                                    )}
-                                </div>
-                            )}
                         </article>
                     );
                 })}

@@ -1,6 +1,7 @@
 "use client";
 
 import { motion } from "framer-motion";
+import Image from "next/image";
 import Link from "next/link";
 import { Map as MapIcon } from "lucide-react";
 import { SectionHeading } from "@/components/public/home/section-heading";
@@ -22,6 +23,7 @@ interface CategoriesSectionProps {
 }
 
 const categoryBackgroundUrls: Record<string, string> = {
+    "Wisata": "/wisata_alam.jpg",
     "Wisata Alam": "/wisata_alam.jpg",
     Pantai: "/Pantai.jpg",
     "Taman & Rekreasi": "/taman_rekreasi.jpg",
@@ -31,6 +33,12 @@ const categoryBackgroundUrls: Record<string, string> = {
     "Kuliner Halal": "/makanan_halal2.jpg",
     "Oleh-Oleh & Souvenir": "/souvenir.jpg",
 };
+
+const fallbackCategoryImage = "/taman_rekreasi.jpg";
+
+function getCategoryImage(name: string) {
+    return categoryBackgroundUrls[name] ?? fallbackCategoryImage;
+}
 
 const containerVariants = {
     hidden: {},
@@ -88,13 +96,16 @@ export function CategoriesSection({ categories }: CategoriesSectionProps) {
                         className="relative flex h-full flex-col justify-end overflow-hidden rounded-2xl border border-border/30 p-7 text-white transition hover:opacity-95"
                         href={`/destinasi?category=${hero.id}`}
                     >
-                        <div
-                            suppressHydrationWarning
-                            className="absolute inset-0 bg-cover bg-center bg-no-repeat rounded-2xl -z-10"
-                            style={{
-                                backgroundImage: `url('${categoryBackgroundUrls[hero.name] || '/stone-pattern.jpg'}')`,
-                            }}
-                        />
+                        <div className="absolute inset-0 -z-10 overflow-hidden rounded-2xl">
+                            <Image
+                                src={getCategoryImage(hero.name)}
+                                alt=""
+                                fill
+                                sizes="(min-width: 1024px) 50vw, 100vw"
+                                loading="lazy"
+                                className="object-cover"
+                            />
+                        </div>
                         <div suppressHydrationWarning className="absolute inset-0 bg-black/50" />
                         <div className="relative z-10 flex items-center justify-between">
                             <div className="flex size-14 items-center justify-center rounded-xl bg-card/80 text-accent backdrop-blur-sm">
@@ -120,13 +131,16 @@ export function CategoriesSection({ categories }: CategoriesSectionProps) {
                             className="relative flex h-full flex-col overflow-hidden rounded-2xl border border-border/30 p-5 text-white transition hover:opacity-95"
                             href={`/destinasi?category=${category.id}`}
                         >
-                            <div
-                                suppressHydrationWarning
-                                className="absolute inset-0 bg-cover bg-center bg-no-repeat rounded-2xl -z-10"
-                                style={{
-                                    backgroundImage: `url('${categoryBackgroundUrls[category.name] || '/stone-pattern.jpg'}')`,
-                                }}
-                            />
+                            <div className="absolute inset-0 -z-10 overflow-hidden rounded-2xl">
+                                <Image
+                                    src={getCategoryImage(category.name)}
+                                    alt=""
+                                    fill
+                                    sizes="(min-width: 1024px) 25vw, (min-width: 768px) 50vw, 100vw"
+                                    loading="lazy"
+                                    className="object-cover"
+                                />
+                            </div>
                             <div suppressHydrationWarning className="absolute inset-0 bg-black/50" />
                             <div className="relative z-10 flex items-center justify-between">
                                 <div className="flex size-11 items-center justify-center rounded-lg bg-card/80 text-accent backdrop-blur-sm">

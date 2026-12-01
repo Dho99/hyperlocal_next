@@ -29,7 +29,10 @@ export async function GET(request: Request) {
     const [categories, coverageAreas] = await Promise.all([
       needsCategories
         ? prisma.category.findMany({
-            where: { type: type === "destination" ? "DESTINATION" : "UMKM" },
+            where:
+              type === "destination"
+                ? { type: "DESTINATION" }
+                : { type: "UMKM" },
             select: { name: true },
             orderBy: { name: "asc" },
           })

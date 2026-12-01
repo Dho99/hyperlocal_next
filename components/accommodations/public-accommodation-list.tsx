@@ -3,17 +3,84 @@
 import { useState, useMemo, useDeferredValue } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { MapPin, Star, Search, Loader2, Building, AlertCircle, BadgeCheck } from "lucide-react";
+import {
+    MapPin,
+    Star,
+    Search,
+    Loader2,
+    Building,
+    AlertCircle,
+    BadgeCheck,
+    Clock,
+    XCircle,
+    RefreshCw,
+} from "lucide-react";
 import { useCursorPagination } from "@/hooks/use-cursor-pagination";
 import { InfiniteScroll } from "@/components/ui/infinite-scroll";
 import type { Accommodation } from "@/types/accommodation";
 import { HalalBadge } from "@/components/ui/halal-badge";
 import { PhotoAttribution } from "@/components/ui/photo-attribution";
 
+const VALIDATION_STATUS_META: Record<
+    string,
+    { label: string; className: string; icon: typeof BadgeCheck }
+> = {
+    APPROVED: {
+        label: "Tervalidasi Halal",
+        className: "bg-emerald-600/90 text-white",
+        icon: BadgeCheck,
+    },
+    PENDING: {
+        label: "Menunggu Validasi",
+        className: "bg-amber-500/90 text-white",
+        icon: Clock,
+    },
+    REJECTED: {
+        label: "Ditolak",
+        className: "bg-red-600/90 text-white",
+        icon: XCircle,
+    },
+    REVISION: {
+        label: "Perlu Revisi",
+        className: "bg-blue-600/90 text-white",
+        icon: RefreshCw,
+    },
+};
+
+const VALIDATION_FILTERS = [
+    {
+        value: "all",
+        label: "Semua Status",
+        description: "Tampilkan seluruh penginapan.",
+    },
+    {
+        value: "APPROVED",
+        label: "Tervalidasi",
+        description: "Penginapan yang sudah disetujui.",
+    },
+    {
+        value: "PENDING",
+        label: "Menunggu Validasi",
+        description: "Penginapan yang masih menunggu validasi.",
+    },
+    {
+        value: "REJECTED",
+        label: "Ditolak",
+        description: "Penginapan yang ditolak saat validasi.",
+    },
+    {
+        value: "REVISION",
+        label: "Perlu Revisi",
+        description: "Penginapan yang perlu melengkapi data.",
+    },
+] as const;
+
 function AccommodationCard({ item }: { item: Accommodation }) {
     const primaryImageData = item.images?.[0];
     const primaryImage = primaryImageData?.imageUrl ?? null;
     const facilityNames = item.facilities?.map((f) => f.facility.name) ?? [];
+    const status = VALIDATION_STATUS_META[item.validationStatus];
+    const StatusIcon = status?.icon;
 
     return (
         <div className="relative">
@@ -36,11 +103,13 @@ function AccommodationCard({ item }: { item: Accommodation }) {
                             <Building className="h-10 w-10 text-muted-foreground" />
                         </div>
                     )}
-                    {item.validationStatus === "APPROVED" && (
+                    {status && StatusIcon && (
                         <div className="absolute bottom-2 left-2">
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] font-semibold rounded-full bg-accent/80 text-accent-foreground backdrop-blur-sm shadow-sm">
-                                <BadgeCheck size={11} />
-                                Tervalidasi Halal
+                            <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold shadow-sm backdrop-blur-sm ${status.className}`}
+                            >
+                                <StatusIcon size={11} />
+                                {status.label}
                             </span>
                         </div>
                     )}
@@ -94,13 +163,18 @@ function AccommodationCard({ item }: { item: Accommodation }) {
 
 export function PublicAccommodationList() {
     const [search, setSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState("all");
     const deferredSearch = useDeferredValue(search);
 
     const params = useMemo(() => {
         const p: Record<string, string> = {};
         if (deferredSearch.trim()) p.search = deferredSearch.trim();
+        p.validationStatus =
+            statusFilter === "all"
+                ? "APPROVED,PENDING,REJECTED,REVISION"
+                : statusFilter;
         return p;
-    }, [deferredSearch]);
+    }, [deferredSearch, statusFilter]);
 
     const { data, isLoading, error, hasMore, loadMore } =
         useCursorPagination<Accommodation>({
@@ -125,6 +199,38 @@ export function PublicAccommodationList() {
                     />
                 </div>
             </div>
+
+            <section className="rounded-xl border border-border/50 bg-card p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <h2 className="text-sm font-semibold text-foreground">
+                            Status Validasi
+                        </h2>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                            {VALIDATION_FILTERS.find(
+                                (filter) => filter.value === statusFilter,
+                            )?.description ??
+                                "Filter penginapan berdasarkan status validasi."}
+                        </p>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        {VALIDATION_FILTERS.map((filter) => (
+                            <button
+                                key={filter.value}
+                                type="button"
+                                onClick={() => setStatusFilter(filter.value)}
+                                className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+                                    statusFilter === filter.value
+                                        ? "border-accent bg-accent text-white"
+                                        : "border-border bg-background text-muted-foreground hover:border-accent hover:text-accent"
+                                }`}
+                            >
+                                {filter.label}
+                            </button>
+                        ))}
+                    </div>
+                </div>
+            </section>
 
             {error && (
                 <div className="flex items-center justify-center gap-2 text-red-600 bg-red-50 rounded-xl p-4">

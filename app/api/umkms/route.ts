@@ -24,7 +24,9 @@ export async function GET(request: Request) {
             searchParams.has("areaId") ||
             searchParams.has("search") ||
             searchParams.has("scope") ||
-            searchParams.has("validationStatus")
+            searchParams.has("validationStatus") ||
+            searchParams.has("halalGrade") ||
+            searchParams.has("minRating")
         ) {
             const limit = searchParams.get("limit")
                 ? Number(searchParams.get("limit"))
@@ -46,6 +48,10 @@ export async function GET(request: Request) {
             }
             const validationStatus =
                 searchParams.get("validationStatus") || undefined;
+            const halalGrade = searchParams.get("halalGrade") || undefined;
+            const minRating = searchParams.get("minRating")
+                ? Number(searchParams.get("minRating"))
+                : undefined;
 
             const result = await getPaginatedUmkms({
                 limit,
@@ -57,6 +63,8 @@ export async function GET(request: Request) {
                 search,
                 scope,
                 validationStatus,
+                halalGrade,
+                minRating,
             });
             return NextResponse.json(result, { status: 200 });
         }
@@ -79,10 +87,21 @@ export async function POST(request: Request) {
             headers: await headers(),
         });
 
-        if (!session || session.user.role !== "admin") {
+        if (!session) {
             return NextResponse.json(
                 { error: "Unauthorized" },
                 { status: 401 },
+            );
+        }
+
+        const isAdmin = session.user.role === "admin";
+        const isUmkmManager =
+            session.user.role === "manager" &&
+            session.user.managerType === "UMKM";
+        if (!isAdmin && !isUmkmManager) {
+            return NextResponse.json(
+                { error: "Forbidden" },
+                { status: 403 },
             );
         }
 
@@ -112,6 +131,15 @@ export async function POST(request: Request) {
         }
 
         const umkm = await createUmkm(validated.data);
+        if (isUmkmManager) {
+            await prisma.umkm.update({
+                where: { id: umkm.id },
+                data: {
+                    managerId: session.user.id,
+                    validationStatus: "PENDING",
+                },
+            });
+        }
         return NextResponse.json({ data: umkm }, { status: 201 });
     } catch (error: unknown) {
         if (

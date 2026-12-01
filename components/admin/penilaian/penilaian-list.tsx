@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
     Eye,
     EyeOff,
@@ -10,19 +10,12 @@ import {
     Search,
     Star,
     Trash2,
+    Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -34,25 +27,54 @@ import {
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
+    Table,
+    TableBody,
+    TableCell,
+    TableHead,
+    TableHeader,
+    TableRow,
+} from "@/components/ui/table";
+import {
     Dialog,
     DialogContent,
     DialogDescription,
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
-import { useCursorPagination } from "@/hooks/use-cursor-pagination";
+import { getApiErrorMessage } from "@/lib/api-error";
 import {
     deleteSurvey,
+    getAdminSurveys,
     moderateSurvey,
-    type SurveyModerationAction,
     type AdminSurveyItem,
+    type SurveyModerationAction,
 } from "@/lib/api/survey";
-import { getApiErrorMessage } from "@/lib/api-error";
 import {
     CLASSIFICATION_LABELS,
     GROUP_LABELS_ID,
-    VALUE_LABELS,
+    SATISFACTION_LABELS,
 } from "@/lib/config/acesh-labels";
+
+interface DestinationRatingSummary {
+    destinationId: string;
+    destination: {
+        id: string;
+        name: string;
+        slug: string;
+        city: string | null;
+        province: string | null;
+    };
+    rating: number | null;
+    reviewCount: number | null;
+    responseCount: number;
+    averageScore: number | null;
+    acesh: {
+        baseScore: number | null;
+        verifiedScore: number | null;
+        classification: string | null;
+        verificationStatus: string | null;
+    } | null;
+}
 
 function scoreBadgeClass(score: number | null): string {
     if (score == null) return "bg-muted text-muted-foreground";
@@ -63,66 +85,118 @@ function scoreBadgeClass(score: number | null): string {
     return "bg-red-100 text-red-800";
 }
 
-function classificationFor(score: number | null): string | null {
-    if (score == null) return null;
-    if (score >= 85) return CLASSIFICATION_LABELS.SANGAT_SIAP;
-    if (score >= 70) return CLASSIFICATION_LABELS.SIAP;
-    if (score >= 55) return CLASSIFICATION_LABELS.BERKEMBANG;
-    if (score >= 40) return CLASSIFICATION_LABELS.PERLU_PENGEMBANGAN;
-    return CLASSIFICATION_LABELS.BELUM_SIAP;
+function displayAceshScore(item: DestinationRatingSummary): number | null {
+    if (!item.acesh) return null;
+    return item.acesh.verificationStatus === "VERIFIED" &&
+        item.acesh.verifiedScore != null
+        ? item.acesh.verifiedScore
+        : item.acesh.baseScore;
 }
 
 export function PenilaianList() {
     const [search, setSearch] = useState("");
     const [query, setQuery] = useState("");
-    const [selected, setSelected] = useState<AdminSurveyItem | null>(null);
-    const [selectedScore, setSelectedScore] = useState<AdminSurveyItem | null>(null);
-    const [isDeleting, setIsDeleting] = useState(false);
+    const [items, setItems] = useState<DestinationRatingSummary[]>([]);
+    const [isLoading, setIsLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [selected, setSelected] = useState<DestinationRatingSummary | null>(
+        null,
+    );
+    const [details, setDetails] = useState<AdminSurveyItem[]>([]);
+    const [detailsLoading, setDetailsLoading] = useState(false);
     const [moderating, setModerating] = useState<string | null>(null);
+    const [deleteTarget, setDeleteTarget] = useState<AdminSurveyItem | null>(
+        null,
+    );
+    const [isDeleting, setIsDeleting] = useState(false);
 
-    const { data, isLoading, hasMore, loadMore, refresh } =
-        useCursorPagination<AdminSurveyItem>({
-            url: "/api/admin/surveys",
-            limit: 20,
-            params: query ? { search: query } : {},
-        });
-
-    async function handleDelete() {
-        if (!selected) return;
-        setIsDeleting(true);
+    const load = useCallback(async () => {
+        setIsLoading(true);
+        setError(null);
         try {
-            await deleteSurvey(selected.id);
-            toast.success("Komentar penilaian berhasil dihapus");
-            setSelected(null);
-            refresh();
-        } catch (err) {
-            toast.error(getApiErrorMessage(err));
+            const params = new URLSearchParams();
+            if (query) params.set("search", query);
+            const response = await fetch(`/api/admin/penilaian?${params}`);
+            const json = await response.json();
+            if (!response.ok) {
+                throw new Error(json.error ?? "Gagal memuat penilaian");
+            }
+            setItems((json.data ?? []) as DestinationRatingSummary[]);
+        } catch (cause: unknown) {
+            setError(getApiErrorMessage(cause));
         } finally {
-            setIsDeleting(false);
+            setIsLoading(false);
+        }
+    }, [query]);
+
+    useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        void load();
+    }, [load]);
+
+    async function openDetails(item: DestinationRatingSummary) {
+        setSelected(item);
+        setDetails([]);
+        setDetailsLoading(true);
+        try {
+            const result = await getAdminSurveys({
+                destinationId: item.destinationId,
+                limit: 100,
+            });
+            setDetails(result.data);
+        } catch (cause: unknown) {
+            setError(getApiErrorMessage(cause));
+        } finally {
+            setDetailsLoading(false);
         }
     }
 
+    async function refreshDetails() {
+        if (!selected) return;
+        const result = await getAdminSurveys({
+            destinationId: selected.destinationId,
+            limit: 100,
+        });
+        setDetails(result.data);
+        void load();
+    }
+
     async function handleModeration(
-        item: AdminSurveyItem,
+        detail: AdminSurveyItem,
         action: SurveyModerationAction,
     ) {
-        setModerating(`${item.id}:${action}`);
+        setModerating(`${detail.id}:${action}`);
         try {
-            await moderateSurvey(item.id, action);
+            await moderateSurvey(detail.id, action);
             toast.success(
                 action === "HIDE_SCORE"
-                    ? "Penilaian dikeluarkan dari skor akumulatif"
+                    ? "Skor dikeluarkan dari agregat"
                     : action === "SHOW_SCORE"
-                      ? "Penilaian dimasukkan kembali ke skor akumulatif"
+                      ? "Skor dimasukkan kembali ke agregat"
                       : action === "HIDE_COMMENT"
                         ? "Komentar disembunyikan"
                         : "Komentar ditampilkan kembali",
             );
-            refresh();
-        } catch (err) {
-            toast.error(getApiErrorMessage(err));
+            await refreshDetails();
+        } catch (cause: unknown) {
+            toast.error(getApiErrorMessage(cause));
         } finally {
             setModerating(null);
+        }
+    }
+
+    async function handleDelete() {
+        if (!deleteTarget) return;
+        setIsDeleting(true);
+        try {
+            await deleteSurvey(deleteTarget.id);
+            toast.success("Penilaian berhasil dihapus");
+            setDeleteTarget(null);
+            await refreshDetails();
+        } catch (cause: unknown) {
+            toast.error(getApiErrorMessage(cause));
+        } finally {
+            setIsDeleting(false);
         }
     }
 
@@ -133,11 +207,11 @@ export function PenilaianList() {
                     <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                     <Input
                         value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        onKeyDown={(e) => {
-                            if (e.key === "Enter") setQuery(search.trim());
+                        onChange={(event) => setSearch(event.target.value)}
+                        onKeyDown={(event) => {
+                            if (event.key === "Enter") setQuery(search.trim());
                         }}
-                        placeholder="Cari komentar..."
+                        placeholder="Cari destinasi..."
                         className="pl-9"
                     />
                 </div>
@@ -160,197 +234,116 @@ export function PenilaianList() {
                 )}
             </div>
 
-            <div className="rounded-xl border bg-card overflow-hidden">
+            {error && (
+                <p className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+                    {error}
+                </p>
+            )}
+
+            <div className="overflow-hidden rounded-xl border bg-card">
                 <Table>
                     <TableHeader>
                         <TableRow>
                             <TableHead>Destinasi</TableHead>
-                            <TableHead>Pengguna</TableHead>
-                            <TableHead className="min-w-[170px]">
-                                Skor
-                            </TableHead>
-                            <TableHead className="min-w-[220px]">
-                                Komentar
-                            </TableHead>
-                            <TableHead>Tanggal</TableHead>
+                            <TableHead>Lokasi</TableHead>
+                            <TableHead>Rating</TableHead>
+                            <TableHead>Rata-rata</TableHead>
+                            <TableHead>ACES-H</TableHead>
+                            <TableHead>Klasifikasi</TableHead>
+                            <TableHead>Status</TableHead>
                             <TableHead className="text-right">Aksi</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {data.length === 0 && !isLoading ? (
+                        {isLoading ? (
+                            <TableRow>
+                                <TableCell colSpan={8} className="py-10 text-center">
+                                    <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />
+                                </TableCell>
+                            </TableRow>
+                        ) : items.length === 0 ? (
                             <TableRow>
                                 <TableCell
-                                    colSpan={6}
+                                    colSpan={8}
                                     className="py-10 text-center text-sm text-muted-foreground"
                                 >
-                                    Belum ada penilaian destinasi.
+                                    Belum ada destinasi dengan penilaian.
                                 </TableCell>
                             </TableRow>
                         ) : (
-                            data.map((item) => {
-                                const classification = classificationFor(
-                                    item.overallScore,
-                                );
+                            items.map((item) => {
+                                const aceshScore = displayAceshScore(item);
                                 return (
-                                    <TableRow key={item.id}>
+                                    <TableRow key={item.destinationId}>
                                         <TableCell className="font-medium">
-                                            <div
-                                                className="max-w-[190px] truncate"
-                                                title={item.destination?.name ?? undefined}
+                                            <button
+                                                type="button"
+                                                onClick={() => void openDetails(item)}
+                                                className="max-w-[220px] truncate text-left hover:text-primary hover:underline"
                                             >
-                                                {item.destination?.name ?? "-"}
-                                            </div>
+                                                {item.destination.name}
+                                            </button>
+                                        </TableCell>
+                                        <TableCell className="text-xs text-muted-foreground">
+                                            {[item.destination.city, item.destination.province]
+                                                .filter(Boolean)
+                                                .join(", ") || "-"}
                                         </TableCell>
                                         <TableCell>
-                                            <div
-                                                className="max-w-[130px] truncate"
-                                                title={item.user?.name ?? undefined}
-                                            >
-                                                {item.user?.name ?? "Anonim"}
-                                            </div>
+                                            <span className="inline-flex items-center gap-1 text-sm">
+                                                <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                                                {item.responseCount}
+                                            </span>
                                         </TableCell>
                                         <TableCell>
-                                            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                                                <Badge
-                                                    className={scoreBadgeClass(
-                                                        item.overallScore,
-                                                    )}
-                                                >
-                                                    <Star className="mr-1 h-3 w-3" />
-                                                    {item.overallScore != null
-                                                        ? item.overallScore.toFixed(1)
-                                                        : "—"}
-                                                </Badge>
-                                                {classification && (
-                                                    <span className="whitespace-nowrap text-[10px] leading-none text-muted-foreground">
-                                                        {classification}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10px] leading-none">
-                                                <span
-                                                    className={`inline-flex items-center gap-1 whitespace-nowrap font-medium ${
-                                                        item.scoreHiddenAt
-                                                            ? "text-amber-700"
-                                                            : "text-emerald-700"
-                                                    }`}
-                                                >
-                                                    <span
-                                                        className={`size-1.5 rounded-full ${
-                                                            item.scoreHiddenAt
-                                                                ? "bg-amber-500"
-                                                                : "bg-emerald-500"
-                                                        }`}
-                                                    />
-                                                    {item.scoreHiddenAt
-                                                        ? "Skor disembunyikan"
-                                                        : "Skor aktif"}
-                                                </span>
-                                                {item.commentHiddenAt && (
-                                                    <span className="inline-flex items-center gap-1 whitespace-nowrap font-medium text-slate-500">
-                                                        <span className="size-1.5 rounded-full bg-slate-400" />
-                                                        Komentar disembunyikan
-                                                    </span>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setSelectedScore(item)
-                                                    }
-                                                    className="whitespace-nowrap font-semibold text-primary hover:underline"
-                                                >
-                                                    Lihat nilai ACES-H
-                                                </button>
-                                            </div>
+                                            <Badge className={scoreBadgeClass(item.averageScore)}>
+                                                <Star className="mr-1 h-3 w-3" />
+                                                {item.averageScore != null
+                                                    ? item.averageScore.toFixed(1)
+                                                    : "-"}
+                                            </Badge>
                                         </TableCell>
-                                        <TableCell className="max-w-[240px]">
-                                            {item.comment ? (
-                                                <span
-                                                    className="line-clamp-2 text-sm text-muted-foreground"
-                                                    title={item.comment}
-                                                >
-                                                    {item.comment}
+                                        <TableCell>
+                                            {aceshScore != null ? (
+                                                <span className="font-semibold">
+                                                    {aceshScore.toFixed(1)}
                                                 </span>
                                             ) : (
-                                                <span className="inline-flex items-center gap-1 text-xs text-muted-foreground/60">
-                                                    <MessageSquare className="h-3 w-3" />
-                                                    Tanpa komentar
+                                                <span className="text-xs text-muted-foreground">
+                                                    Belum dinilai
                                                 </span>
                                             )}
                                         </TableCell>
-                                        <TableCell className="text-xs text-muted-foreground whitespace-nowrap">
-                                            {new Date(
-                                                item.createdAt,
-                                            ).toLocaleDateString("id-ID", {
-                                                day: "2-digit",
-                                                month: "short",
-                                                year: "numeric",
-                                            })}
+                                        <TableCell>
+                                            {item.acesh?.classification ? (
+                                                <Badge variant="outline">
+                                                    {CLASSIFICATION_LABELS[
+                                                        item.acesh.classification
+                                                    ] ?? item.acesh.classification}
+                                                </Badge>
+                                            ) : (
+                                                "-"
+                                            )}
+                                        </TableCell>
+                                        <TableCell>
+                                            <Badge
+                                                variant={
+                                                    item.acesh?.verificationStatus === "VERIFIED"
+                                                        ? "success"
+                                                        : "outline"
+                                                }
+                                            >
+                                                {item.acesh?.verificationStatus ?? "Belum dinilai"}
+                                            </Badge>
                                         </TableCell>
                                         <TableCell className="text-right">
-                                            <div className="flex justify-end gap-1">
-                                                <Button
-                                                    variant="outline"
-                                                    size="icon"
-                                                    disabled={moderating !== null}
-                                                    onClick={() =>
-                                                        void handleModeration(
-                                                            item,
-                                                            item.scoreHiddenAt
-                                                                ? "SHOW_SCORE"
-                                                                : "HIDE_SCORE",
-                                                        )
-                                                    }
-                                                    title={
-                                                        item.scoreHiddenAt
-                                                            ? "Masukkan kembali penilaian ke skor"
-                                                            : "Keluarkan penilaian dari skor"
-                                                    }
-                                                >
-                                                    {moderating?.startsWith(`${item.id}:`) ? (
-                                                        <Loader2 className="h-4 w-4 animate-spin" />
-                                                    ) : item.scoreHiddenAt ? (
-                                                        <Eye className="h-4 w-4" />
-                                                    ) : (
-                                                        <EyeOff className="h-4 w-4" />
-                                                    )}
-                                                </Button>
-                                                {item.comment && (
-                                                    <Button
-                                                        variant="outline"
-                                                        size="icon"
-                                                        disabled={moderating !== null}
-                                                        onClick={() =>
-                                                            void handleModeration(
-                                                                item,
-                                                                item.commentHiddenAt
-                                                                    ? "SHOW_COMMENT"
-                                                                    : "HIDE_COMMENT",
-                                                            )
-                                                        }
-                                                        title={
-                                                            item.commentHiddenAt
-                                                                ? "Tampilkan komentar"
-                                                                : "Sembunyikan komentar"
-                                                        }
-                                                    >
-                                                        {item.commentHiddenAt ? (
-                                                            <MessageSquare className="h-4 w-4" />
-                                                        ) : (
-                                                            <MessageSquareOff className="h-4 w-4" />
-                                                        )}
-                                                    </Button>
-                                                )}
-                                                <Button
-                                                    variant="ghost"
-                                                    size="icon"
-                                                    className="text-destructive hover:text-destructive hover:bg-destructive/10"
-                                                    onClick={() => setSelected(item)}
-                                                    title="Hapus penilaian"
-                                                >
-                                                    <Trash2 className="h-4 w-4" />
-                                                </Button>
-                                            </div>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => void openDetails(item)}
+                                            >
+                                                Lihat rating
+                                            </Button>
                                         </TableCell>
                                     </TableRow>
                                 );
@@ -358,54 +351,191 @@ export function PenilaianList() {
                         )}
                     </TableBody>
                 </Table>
-
-                <div className="border-t p-4 text-center">
-                    <Button
-                        variant="outline"
-                        onClick={loadMore}
-                        disabled={!hasMore || isLoading}
-                        className={!hasMore ? "opacity-50 pointer-events-none" : ""}
-                    >
-                        {isLoading && (
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                        )}
-                        {!hasMore
-                            ? "Semua dimuat"
-                            : isLoading
-                              ? "Memuat..."
-                              : "Muat lebih banyak"}
-                    </Button>
-                </div>
             </div>
 
-            <AlertDialog
+            <Dialog
                 open={Boolean(selected)}
                 onOpenChange={(open) => {
-                    if (!open && !isDeleting) setSelected(null);
+                    if (!open) setSelected(null);
+                }}
+            >
+                <DialogContent className="max-h-[88vh] overflow-y-auto sm:max-w-3xl">
+                    <DialogHeader>
+                        <DialogTitle className="font-heading">
+                            Rating {selected?.destination.name}
+                        </DialogTitle>
+                        <DialogDescription>
+                            {selected?.responseCount ?? 0} penilaian · rata-rata{" "}
+                            {selected?.averageScore?.toFixed(1) ?? "-"} / 100
+                            {selected?.acesh?.classification
+                                ? ` · ACES-H ${CLASSIFICATION_LABELS[selected.acesh.classification] ?? selected.acesh.classification}`
+                                : ""}
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {detailsLoading ? (
+                        <div className="flex items-center justify-center py-8">
+                            <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                        </div>
+                    ) : details.length === 0 ? (
+                        <p className="py-6 text-center text-sm text-muted-foreground">
+                            Belum ada rating untuk destinasi ini.
+                        </p>
+                    ) : (
+                        <div className="space-y-3">
+                            {details.map((detail) => (
+                                <div
+                                    key={detail.id}
+                                    className="rounded-lg border bg-card p-3"
+                                >
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div>
+                                            <p className="text-sm font-semibold">
+                                                {detail.user?.name ?? "Pengunjung"}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                {new Date(detail.createdAt).toLocaleDateString(
+                                                    "id-ID",
+                                                    {
+                                                        day: "2-digit",
+                                                        month: "short",
+                                                        year: "numeric",
+                                                    },
+                                                )}
+                                            </p>
+                                        </div>
+                                        <Badge className={scoreBadgeClass(detail.overallScore)}>
+                                            <Star className="mr-1 h-3 w-3" />
+                                            {detail.overallScore?.toFixed(1) ?? "-"}
+                                        </Badge>
+                                    </div>
+                                    <div className="mt-2 flex flex-wrap gap-1">
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            disabled={Boolean(moderating)}
+                                            onClick={() =>
+                                                void handleModeration(
+                                                    detail,
+                                                    detail.scoreHiddenAt
+                                                        ? "SHOW_SCORE"
+                                                        : "HIDE_SCORE",
+                                                )
+                                            }
+                                        >
+                                            {moderating ===
+                                            `${detail.id}:HIDE_SCORE` ? (
+                                                <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                                            ) : detail.scoreHiddenAt ? (
+                                                <Eye className="mr-1 h-3.5 w-3.5" />
+                                            ) : (
+                                                <EyeOff className="mr-1 h-3.5 w-3.5" />
+                                            )}
+                                            {detail.scoreHiddenAt
+                                                ? "Tampilkan skor"
+                                                : "Sembunyikan skor"}
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            disabled={Boolean(moderating)}
+                                            onClick={() =>
+                                                void handleModeration(
+                                                    detail,
+                                                    detail.commentHiddenAt
+                                                        ? "SHOW_COMMENT"
+                                                        : "HIDE_COMMENT",
+                                                )
+                                            }
+                                        >
+                                            {moderating ===
+                                            `${detail.id}:HIDE_COMMENT` ? (
+                                                <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
+                                            ) : detail.commentHiddenAt ? (
+                                                <MessageSquare className="mr-1 h-3.5 w-3.5" />
+                                            ) : (
+                                                <MessageSquareOff className="mr-1 h-3.5 w-3.5" />
+                                            )}
+                                            {detail.commentHiddenAt
+                                                ? "Tampilkan komentar"
+                                                : "Sembunyikan komentar"}
+                                        </Button>
+                                        <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            className="text-destructive hover:text-destructive"
+                                            onClick={() => setDeleteTarget(detail)}
+                                        >
+                                            <Trash2 className="mr-1 h-3.5 w-3.5" />
+                                            Hapus
+                                        </Button>
+                                    </div>
+                                    {detail.comment && (
+                                        <p className="mt-2 text-sm text-muted-foreground">
+                                            &ldquo;{detail.comment}&rdquo;
+                                        </p>
+                                    )}
+                                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                                        {Object.entries(
+                                            (detail.scoreBreakdown ?? []).reduce<
+                                                Record<string, typeof detail.scoreBreakdown>
+                                            >((groups, score) => {
+                                                (groups[score.group] ??= []).push(score);
+                                                return groups;
+                                            }, {}),
+                                        ).map(([group, scores]) => (
+                                            <div
+                                                key={group}
+                                                className="rounded-md border bg-muted/20 p-2"
+                                            >
+                                                <p className="mb-1 text-[10px] font-semibold uppercase text-muted-foreground">
+                                                    {GROUP_LABELS_ID[
+                                                        group as keyof typeof GROUP_LABELS_ID
+                                                    ] ?? group}
+                                                </p>
+                                                <div className="space-y-0.5">
+                                                    {(scores ?? []).slice(0, 4).map((score) => (
+                                                        <p
+                                                            key={score.id}
+                                                            className="flex justify-between gap-2 text-[11px]"
+                                                        >
+                                                            <span className="truncate">
+                                                                {score.code}
+                                                            </span>
+                                                            <span>
+                                                                {score.value + 1}/5 ·{" "}
+                                                                {
+                                                                    SATISFACTION_LABELS[
+                                                                        score.value + 1
+                                                                    ]
+                                                                }
+                                                            </span>
+                                                        </p>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+                </DialogContent>
+            </Dialog>
+
+            <AlertDialog
+                open={Boolean(deleteTarget)}
+                onOpenChange={(open) => {
+                    if (!open) setDeleteTarget(null);
                 }}
             >
                 <AlertDialogContent>
                     <AlertDialogHeader>
-                        <AlertDialogTitle className="font-heading">
-                            Hapus Komentar Penilaian
-                        </AlertDialogTitle>
+                        <AlertDialogTitle>Hapus penilaian?</AlertDialogTitle>
                         <AlertDialogDescription>
-                            Hapus penilaian dari{" "}
-                            <span className="font-medium text-foreground">
-                                {selected?.user?.name ?? "Anonim"}
-                            </span>{" "}
-                            untuk destinasi{" "}
-                            <span className="font-medium text-foreground">
-                                {selected?.destination?.name ?? "ini"}
-                            </span>
-                            {selected?.comment ? (
-                                <>
-                                    {" "}
-                                    beserta komentarnya: &ldquo;
-                                    {selected.comment}&rdquo;
-                                </>
-                            ) : null}
-                            ? Tindakan ini tidak dapat dibatalkan.
+                            Penilaian dari{" "}
+                            {deleteTarget?.user?.name ?? "pengunjung"} akan
+                            dihapus permanen dan tidak dihitung lagi.
                         </AlertDialogDescription>
                     </AlertDialogHeader>
                     <AlertDialogFooter>
@@ -413,85 +543,21 @@ export function PenilaianList() {
                             Batal
                         </AlertDialogCancel>
                         <AlertDialogAction
+                            disabled={isDeleting}
                             onClick={(event) => {
                                 event.preventDefault();
                                 void handleDelete();
                             }}
-                            disabled={isDeleting}
-                            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                            className="bg-destructive text-white hover:bg-destructive/90"
                         >
                             {isDeleting && (
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
                             )}
                             Hapus
                         </AlertDialogAction>
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
-
-            <Dialog
-                open={Boolean(selectedScore)}
-                onOpenChange={(open) => {
-                    if (!open) setSelectedScore(null);
-                }}
-            >
-                <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
-                    <DialogHeader>
-                        <DialogTitle className="font-heading">
-                            Nilai ACES-H Pengunjung
-                        </DialogTitle>
-                        <DialogDescription>
-                            {selectedScore?.user?.name ?? "Pengunjung"} · {selectedScore?.destination?.name ?? "Destinasi"}
-                            {selectedScore?.overallScore != null
-                                ? ` · Skor keseluruhan ${selectedScore.overallScore.toFixed(1)}`
-                                : ""}
-                        </DialogDescription>
-                    </DialogHeader>
-                    <div className="space-y-4">
-                        {Object.entries(
-                            (selectedScore?.scoreBreakdown ?? []).reduce<
-                                Record<string, NonNullable<AdminSurveyItem["scoreBreakdown"]>>
-                            >((groups, score) => {
-                                (groups[score.group] ??= []).push(score);
-                                return groups;
-                            }, {}),
-                        ).map(([group, scores]) => (
-                            <section key={group} className="rounded-lg border p-3">
-                                <div className="mb-2 flex items-center justify-between gap-2">
-                                    <h3 className="text-sm font-semibold">
-                                        {(GROUP_LABELS_ID as Record<string, string>)[group] ?? group}
-                                    </h3>
-                                    <Badge variant="outline">
-                                        Rata-rata {(
-                                            (scores.reduce((sum, score) => sum + score.value, 0) /
-                                                scores.length) * 25
-                                        ).toFixed(1)}
-                                    </Badge>
-                                </div>
-                                <div className="divide-y">
-                                    {scores.map((score) => (
-                                        <div
-                                            key={score.id}
-                                            className="flex items-center justify-between gap-3 py-2 text-sm"
-                                        >
-                                            <div className="min-w-0">
-                                                <span className="mr-2 font-mono text-xs text-muted-foreground">
-                                                    {score.code}
-                                                </span>
-                                                <span>{score.name}</span>
-                                            </div>
-                                            <span className="shrink-0 font-semibold">
-                                                {score.value}/4 · {VALUE_LABELS[score.value] ?? "—"}
-                                            </span>
-                                        </div>
-                                    ))}
-                                </div>
-                            </section>
-                        ))}
-                    </div>
-                </DialogContent>
-            </Dialog>
-
         </div>
     );
 }
