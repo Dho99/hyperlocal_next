@@ -33,6 +33,9 @@ import {
 } from "@/components/ui/card";
 import { Edit, Trash2, Plus, Loader2, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { toast } from "sonner";
 import { FacilityDialog } from "./facility-dialog";
 import type { Facility } from "@/types/fasilitas";
@@ -88,6 +91,7 @@ export function FacilitiesTable() {
         url: "/api/facilities",
         params,
     });
+    const bulk = useBulkSelection(facilities);
 
     function handleAdd() {
         setSelectedFacility(null);
@@ -163,6 +167,13 @@ export function FacilitiesTable() {
                             ))}
                         </select>
                     </div>
+                    <BulkDeleteBar
+                        entity="facility"
+                        entityLabel="fasilitas"
+                        selectedIds={bulk.selectedIds}
+                        onClear={bulk.clear}
+                        onDeleted={refresh}
+                    />
                     {facilities.length === 0 && !isLoading ? (
                         <div className="flex h-[200px] items-center justify-center rounded-lg border border-dashed">
                             <p className="text-sm text-muted-foreground">
@@ -176,6 +187,19 @@ export function FacilitiesTable() {
                             <Table>
                                 <TableHeader>
                                     <TableRow>
+                                        <TableHead className="w-10">
+                                            <Checkbox
+                                                checked={
+                                                    bulk.allSelected
+                                                        ? true
+                                                        : bulk.isIndeterminate
+                                                          ? "indeterminate"
+                                                          : false
+                                                }
+                                                onCheckedChange={bulk.toggleAll}
+                                                aria-label="Pilih semua fasilitas"
+                                            />
+                                        </TableHead>
                                         <TableHead>Nama Fasilitas</TableHead>
                                         <TableHead>Tipe</TableHead>
                                         <TableHead className="hidden md:table-cell">
@@ -192,6 +216,17 @@ export function FacilitiesTable() {
                                 <TableBody>
                                     {facilities.map((facility) => (
                                         <TableRow key={facility.id}>
+                                            <TableCell>
+                                                <Checkbox
+                                                    checked={bulk.isSelected(
+                                                        facility.id,
+                                                    )}
+                                                    onCheckedChange={() =>
+                                                        bulk.toggle(facility.id)
+                                                    }
+                                                    aria-label={`Pilih ${facility.name}`}
+                                                />
+                                            </TableCell>
                                             <TableCell className="font-medium max-w-[180px] truncate">
                                                 {facility.name}
                                             </TableCell>

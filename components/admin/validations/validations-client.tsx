@@ -15,6 +15,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { Card, CardContent } from "@/components/ui/card";
 import {
     AlertDialog,
@@ -129,6 +132,7 @@ export function ValidationsClient() {
 
         return result;
     }, [validations, search, entityFilter]);
+    const bulk = useBulkSelection(filtered);
 
     const handleDelete = async () => {
         if (!validationToDelete) return;
@@ -250,10 +254,30 @@ export function ValidationsClient() {
             </Card>
 
             {/* Table */}
+            <BulkDeleteBar
+                entity="validation"
+                entityLabel="validasi"
+                selectedIds={bulk.selectedIds}
+                onClear={bulk.clear}
+                onDeleted={refresh}
+            />
             <div className="rounded-md border bg-card overflow-hidden">
                 <Table>
                     <TableHeader className="bg-muted/50">
                         <TableRow>
+                            <TableHead className="w-10">
+                                <Checkbox
+                                    checked={
+                                        bulk.allSelected
+                                            ? true
+                                            : bulk.isIndeterminate
+                                              ? "indeterminate"
+                                              : false
+                                    }
+                                    onCheckedChange={bulk.toggleAll}
+                                    aria-label="Pilih semua validasi"
+                                />
+                            </TableHead>
                             <TableHead>ENTITAS</TableHead>
                             <TableHead>TIPE</TableHead>
                             <TableHead>SKOR / NO.</TableHead>
@@ -267,7 +291,7 @@ export function ValidationsClient() {
                         {filtered.length === 0 && !isLoading ? (
                             <TableRow>
                                 <TableCell
-                                    colSpan={7}
+                                    colSpan={8}
                                     className="h-32 text-center text-muted-foreground"
                                 >
                                     Tidak ada data validasi ditemukan.
@@ -285,6 +309,15 @@ export function ValidationsClient() {
                                             : "hover:bg-muted/50"
                                     }`}
                                 >
+                                    <TableCell>
+                                        <Checkbox
+                                            checked={bulk.isSelected(v.id)}
+                                            onCheckedChange={() =>
+                                                bulk.toggle(v.id)
+                                            }
+                                            aria-label={`Pilih validasi ${getEntityName(v)}`}
+                                        />
+                                    </TableCell>
                                     <TableCell>
                                         <div className="flex items-center gap-2">
                                             <div className="h-8 w-8 rounded bg-primary/10 flex items-center justify-center shrink-0">

@@ -38,10 +38,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
 import { CategoryForm } from "./category-form";
 import type { Category } from "@/types/destinasi-kategori";
 import { useCursorPagination } from "@/hooks/use-cursor-pagination";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
+import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
 import { InfiniteScroll } from "@/components/ui/infinite-scroll";
 
 import { CategoryType } from "@/lib/generated/prisma";
@@ -69,6 +72,7 @@ export function CategoryList({ type }: CategoryListProps) {
         url: "/api/categories",
         params: { type },
     });
+    const bulk = useBulkSelection(categories);
 
     async function handleDelete() {
         if (!categoryToDelete) {
@@ -99,10 +103,31 @@ export function CategoryList({ type }: CategoryListProps) {
     }
 
     return (
-        <div className="rounded-md border">
-            <Table>
+        <div>
+            <BulkDeleteBar
+                entity="category"
+                entityLabel="kategori"
+                selectedIds={bulk.selectedIds}
+                onClear={bulk.clear}
+                onDeleted={refresh}
+            />
+            <div className="rounded-md border">
+                <Table>
                 <TableHeader>
                     <TableRow>
+                        <TableHead className="w-10">
+                            <Checkbox
+                                checked={
+                                    bulk.allSelected
+                                        ? true
+                                        : bulk.isIndeterminate
+                                          ? "indeterminate"
+                                          : false
+                                }
+                                onCheckedChange={bulk.toggleAll}
+                                aria-label="Pilih semua kategori"
+                            />
+                        </TableHead>
                         <TableHead>Nama</TableHead>
                         <TableHead>Slug</TableHead>
                         <TableHead className="hidden md:table-cell">
@@ -116,6 +141,13 @@ export function CategoryList({ type }: CategoryListProps) {
                 <TableBody>
                     {categories.map((category) => (
                         <TableRow key={category.id}>
+                            <TableCell>
+                                <Checkbox
+                                    checked={bulk.isSelected(category.id)}
+                                    onCheckedChange={() => bulk.toggle(category.id)}
+                                    aria-label={`Pilih ${category.name}`}
+                                />
+                            </TableCell>
                             <TableCell className="font-medium">
                                 <div className="flex items-center gap-2 min-w-0">
                                     <span className="truncate max-w-[160px]">{category.name}</span>
@@ -242,6 +274,7 @@ export function CategoryList({ type }: CategoryListProps) {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+        </div>
         </div>
     );
 }

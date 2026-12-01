@@ -15,6 +15,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import {
     Dialog,
     DialogContent,
@@ -92,6 +95,7 @@ function entityCount(user: UserRecord) {
 
 export function UserManagement() {
     const [users, setUsers] = useState<UserRecord[]>([]);
+    const bulk = useBulkSelection(users);
     const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -371,10 +375,30 @@ export function UserManagement() {
                             {error}
                         </p>
                     )}
+                    <BulkDeleteBar
+                        entity="user"
+                        entityLabel="user"
+                        selectedIds={bulk.selectedIds}
+                        onClear={bulk.clear}
+                        onDeleted={load}
+                    />
                     <div className="overflow-x-auto">
                         <Table>
                             <TableHeader>
                                 <TableRow>
+                                    <TableHead className="w-10">
+                                        <Checkbox
+                                            checked={
+                                                bulk.allSelected
+                                                    ? true
+                                                    : bulk.isIndeterminate
+                                                      ? "indeterminate"
+                                                      : false
+                                            }
+                                            onCheckedChange={bulk.toggleAll}
+                                            aria-label="Pilih semua user"
+                                        />
+                                    </TableHead>
                                     <TableHead>Nama</TableHead>
                                     <TableHead>Email</TableHead>
                                     <TableHead>Role</TableHead>
@@ -390,7 +414,7 @@ export function UserManagement() {
                                 {loading ? (
                                     <TableRow>
                                         <TableCell
-                                            colSpan={7}
+                                            colSpan={8}
                                             className="py-8 text-center"
                                         >
                                             <Loader2 className="mx-auto size-5 animate-spin text-muted-foreground" />
@@ -399,7 +423,7 @@ export function UserManagement() {
                                 ) : users.length === 0 ? (
                                     <TableRow>
                                         <TableCell
-                                            colSpan={7}
+                                            colSpan={8}
                                             className="py-8 text-center text-sm text-muted-foreground"
                                         >
                                             Belum ada user.
@@ -408,6 +432,17 @@ export function UserManagement() {
                                 ) : (
                                     users.map((user) => (
                                         <TableRow key={user.id}>
+                                            <TableCell>
+                                                <Checkbox
+                                                    checked={bulk.isSelected(
+                                                        user.id,
+                                                    )}
+                                                    onCheckedChange={() =>
+                                                        bulk.toggle(user.id)
+                                                    }
+                                                    aria-label={`Pilih ${user.name}`}
+                                                />
+                                            </TableCell>
                                             <TableCell className="font-medium">
                                                 {user.name}
                                             </TableCell>

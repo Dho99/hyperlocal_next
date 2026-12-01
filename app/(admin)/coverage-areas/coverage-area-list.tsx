@@ -44,6 +44,9 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import {
     Card,
     CardContent,
@@ -197,6 +200,7 @@ export function CoverageAreaList() {
     } = useCursorPagination<CoverageArea>({
         url: "/api/admin/coverage-areas",
     });
+    const bulk = useBulkSelection(areas);
 
     function openCreateDialog() {
         setEditingArea(null);
@@ -401,9 +405,29 @@ export function CoverageAreaList() {
                         </div>
                     ) : (
                         <>
+                        <BulkDeleteBar
+                            entity="coverageArea"
+                            entityLabel="area cakupan"
+                            selectedIds={bulk.selectedIds}
+                            onClear={bulk.clear}
+                            onDeleted={fetchAreas}
+                        />
                         <Table>
                             <TableHeader>
                                 <TableRow>
+                                    <TableHead className="w-10">
+                                        <Checkbox
+                                            checked={
+                                                bulk.allSelected
+                                                    ? true
+                                                    : bulk.isIndeterminate
+                                                      ? "indeterminate"
+                                                      : false
+                                            }
+                                            onCheckedChange={bulk.toggleAll}
+                                            aria-label="Pilih semua area cakupan"
+                                        />
+                                    </TableHead>
                                     <TableHead>Nama Wilayah</TableHead>
                                     <TableHead>Level</TableHead>
                                     <TableHead>Status</TableHead>
@@ -416,6 +440,15 @@ export function CoverageAreaList() {
                             <TableBody>
                                 {areas.map((area) => (
                                     <TableRow key={area.id}>
+                                        <TableCell>
+                                            <Checkbox
+                                                checked={bulk.isSelected(area.id)}
+                                                onCheckedChange={() =>
+                                                    bulk.toggle(area.id)
+                                                }
+                                                aria-label={`Pilih ${area.name}`}
+                                            />
+                                        </TableCell>
                                         <TableCell className="font-medium">
                                             {area.name}
                                         </TableCell>

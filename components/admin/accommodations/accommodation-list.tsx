@@ -24,6 +24,9 @@ import {
     Loader2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -71,6 +74,7 @@ export function AccommodationList() {
         url: "/api/accommodations",
         params,
     });
+    const bulk = useBulkSelection(filtered);
 
     async function handleDelete() {
         if (!selectedAccommodation) return;
@@ -112,10 +116,31 @@ export function AccommodationList() {
                 </select>
             </div>
 
+            <BulkDeleteBar
+                entity="accommodation"
+                entityLabel="penginapan"
+                selectedIds={bulk.selectedIds}
+                onClear={bulk.clear}
+                onDeleted={refresh}
+            />
+
             <div className="rounded-xl border border-border bg-card overflow-hidden">
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableHead className="w-10">
+                                <Checkbox
+                                    checked={
+                                        bulk.allSelected
+                                            ? true
+                                            : bulk.isIndeterminate
+                                              ? "indeterminate"
+                                              : false
+                                    }
+                                    onCheckedChange={bulk.toggleAll}
+                                    aria-label="Pilih semua penginapan"
+                                />
+                            </TableHead>
                             <TableHead>Nama</TableHead>
                             <TableHead>Kota</TableHead>
                             <TableHead>Status</TableHead>
@@ -128,6 +153,15 @@ export function AccommodationList() {
                             const badge = statusBadge[accommodation.validationStatus] ?? statusBadge.PENDING;
                             return (
                                 <TableRow key={accommodation.id}>
+                                    <TableCell>
+                                        <Checkbox
+                                            checked={bulk.isSelected(accommodation.id)}
+                                            onCheckedChange={() =>
+                                                bulk.toggle(accommodation.id)
+                                            }
+                                            aria-label={`Pilih ${accommodation.name}`}
+                                        />
+                                    </TableCell>
                                     <TableCell>
                                         <div className="flex items-center gap-3 min-w-0">
                                             <div className="size-10 rounded-lg bg-stone-100 flex items-center justify-center shrink-0">
@@ -166,7 +200,7 @@ export function AccommodationList() {
                         })}
                         {filtered.length === 0 && !isLoading && (
                             <TableRow>
-                                <TableCell colSpan={5} className="text-center py-8 text-stone-500">
+                                <TableCell colSpan={6} className="text-center py-8 text-stone-500">
                                     {search ? "Tidak ada penginapan yang sesuai" : "Belum ada penginapan"}
                                 </TableCell>
                             </TableRow>

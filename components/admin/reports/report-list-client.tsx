@@ -15,6 +15,9 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import {
     AlertTriangle,
     Clock,
@@ -85,6 +88,7 @@ export function ReportListClient() {
         loadMore,
         refresh,
     } = useCursorPagination<Report>({ url: "/api/reports" });
+    const bulk = useBulkSelection(reports);
 
     const handleUpdateStatus = async () => {
         if (!selectedReport) return;
@@ -173,9 +177,29 @@ export function ReportListClient() {
 
     return (
         <div className="rounded-md border bg-card shadow-sm overflow-hidden">
+            <BulkDeleteBar
+                entity="report"
+                entityLabel="laporan"
+                selectedIds={bulk.selectedIds}
+                onClear={bulk.clear}
+                onDeleted={refresh}
+            />
             <Table>
                 <TableHeader className="bg-muted/50">
                     <TableRow>
+                        <TableHead className="w-10">
+                            <Checkbox
+                                checked={
+                                    bulk.allSelected
+                                        ? true
+                                        : bulk.isIndeterminate
+                                          ? "indeterminate"
+                                          : false
+                                }
+                                onCheckedChange={bulk.toggleAll}
+                                aria-label="Pilih semua laporan"
+                            />
+                        </TableHead>
                         <TableHead>Tanggal</TableHead>
                         <TableHead className="min-w-[240px]">
                             Data Dilaporkan
@@ -190,7 +214,7 @@ export function ReportListClient() {
                     {reports.length === 0 && !isLoading ? (
                         <TableRow>
                             <TableCell
-                                colSpan={6}
+                                colSpan={7}
                                 className="h-24 text-center text-muted-foreground"
                             >
                                 Tidak ada laporan ditemukan.
@@ -204,6 +228,15 @@ export function ReportListClient() {
                                     key={report.id}
                                     className="hover:bg-stone-50/50 transition-colors"
                                 >
+                                    <TableCell>
+                                        <Checkbox
+                                            checked={bulk.isSelected(report.id)}
+                                            onCheckedChange={() =>
+                                                bulk.toggle(report.id)
+                                            }
+                                            aria-label="Pilih laporan"
+                                        />
+                                    </TableCell>
                                     <TableCell className="font-medium whitespace-nowrap">
                                         {format(
                                             new Date(report.createdAt),

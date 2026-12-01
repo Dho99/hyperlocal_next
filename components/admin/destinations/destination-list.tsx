@@ -25,6 +25,9 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import Image from "next/image";
 import {
     AlertDialog,
@@ -79,6 +82,7 @@ export function DestinationList({
         url: "/api/destinations",
         params,
     });
+    const bulk = useBulkSelection(destinations);
 
     async function handleDelete() {
         if (!selectedDestination) return;
@@ -138,10 +142,31 @@ export function DestinationList({
                 </CardContent>
             </Card>
 
+            <BulkDeleteBar
+                entity="destination"
+                entityLabel="destinasi"
+                selectedIds={bulk.selectedIds}
+                onClear={bulk.clear}
+                onDeleted={refresh}
+            />
+
             <div className="rounded-md border bg-card overflow-hidden">
                 <Table>
                     <TableHeader className="bg-muted/50">
                         <TableRow>
+                            <TableHead className="w-10">
+                                <Checkbox
+                                    checked={
+                                        bulk.allSelected
+                                            ? true
+                                            : bulk.isIndeterminate
+                                              ? "indeterminate"
+                                              : false
+                                    }
+                                    onCheckedChange={bulk.toggleAll}
+                                    aria-label="Pilih semua destinasi"
+                                />
+                            </TableHead>
                             <TableHead className="w-[300px]">
                                 DESTINASI
                             </TableHead>
@@ -159,7 +184,7 @@ export function DestinationList({
                         {destinations.length === 0 && !isLoading ? (
                             <TableRow>
                                 <TableCell
-                                    colSpan={7}
+                                    colSpan={8}
                                     className="h-32 text-center text-muted-foreground"
                                 >
                                     Tidak ada destinasi ditemukan.
@@ -171,6 +196,15 @@ export function DestinationList({
                                     key={destination.id}
                                     className="group hover:bg-muted/50 transition-colors"
                                 >
+                                    <TableCell>
+                                        <Checkbox
+                                            checked={bulk.isSelected(destination.id)}
+                                            onCheckedChange={() =>
+                                                bulk.toggle(destination.id)
+                                            }
+                                            aria-label={`Pilih ${destination.name}`}
+                                        />
+                                    </TableCell>
                                     <TableCell>
                                         <div className="flex items-center gap-3">
                                             <div className="h-10 w-10 rounded bg-muted flex items-center justify-center overflow-hidden shrink-0 border relative">

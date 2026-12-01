@@ -31,6 +31,9 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import Image from "next/image";
 import {
     AlertDialog,
@@ -78,6 +81,7 @@ export function UmkmList({ categories }: UmkmListProps) {
         url: "/api/umkms",
         params,
     });
+    const bulk = useBulkSelection(filteredUmkms);
 
     async function handleDelete() {
         if (!selectedUmkm) return;
@@ -218,10 +222,31 @@ export function UmkmList({ categories }: UmkmListProps) {
                 </CardContent>
             </Card>
 
+            <BulkDeleteBar
+                entity="umkm"
+                entityLabel="UMKM"
+                selectedIds={bulk.selectedIds}
+                onClear={bulk.clear}
+                onDeleted={refresh}
+            />
+
             <div className="rounded-md border bg-card overflow-hidden">
                 <Table>
                     <TableHeader className="bg-muted/50">
                         <TableRow>
+                            <TableHead className="w-10">
+                                <Checkbox
+                                    checked={
+                                        bulk.allSelected
+                                            ? true
+                                            : bulk.isIndeterminate
+                                              ? "indeterminate"
+                                              : false
+                                    }
+                                    onCheckedChange={bulk.toggleAll}
+                                    aria-label="Pilih semua UMKM"
+                                />
+                            </TableHead>
                             <TableHead className="w-[300px]">UMKM</TableHead>
                             <TableHead>KATEGORI</TableHead>
                             <TableHead>DESTINASI</TableHead>
@@ -235,7 +260,7 @@ export function UmkmList({ categories }: UmkmListProps) {
                         {filteredUmkms.length === 0 && !isLoading ? (
                             <TableRow>
                                 <TableCell
-                                    colSpan={5}
+                                    colSpan={6}
                                     className="h-32 text-center text-muted-foreground"
                                 >
                                     Tidak ada UMKM ditemukan.
@@ -247,6 +272,13 @@ export function UmkmList({ categories }: UmkmListProps) {
                                     key={umkm.id}
                                     className="group hover:bg-muted/50 transition-colors"
                                 >
+                                    <TableCell>
+                                        <Checkbox
+                                            checked={bulk.isSelected(umkm.id)}
+                                            onCheckedChange={() => bulk.toggle(umkm.id)}
+                                            aria-label={`Pilih ${umkm.name}`}
+                                        />
+                                    </TableCell>
                                     <TableCell>
                                         <div className="flex items-center gap-3">
                                             <div className="h-10 w-10 rounded bg-muted flex items-center justify-center overflow-hidden shrink-0 border relative">
