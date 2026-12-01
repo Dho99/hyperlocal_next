@@ -16,6 +16,7 @@ import { authClient } from "@/lib/auth-client";
 import { InstallButton } from "@/components/pwa/install-button";
 import { BrandLogo } from "@/components/ui/brand-logo";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
+import { MobileMenu } from "@/components/layout/mobile-menu";
 
 const navItems = [
     { label: "Beranda", href: "/" },
@@ -96,9 +97,9 @@ export default function Navbar() {
 
                 {/* Right Side Items - Right Aligned */}
                 <div className="flex flex-1 items-center justify-end gap-3 text-[var(--navbar-text)]">
-                    <div className="flex md:hidden">
-                        {" "}
+                    <div className="flex items-center gap-1 md:hidden">
                         <ThemeToggle />
+                        <MobileMenu />
                     </div>
                     <div className="hidden items-center gap-3 md:flex">
                         <ThemeToggle />
