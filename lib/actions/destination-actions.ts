@@ -5,6 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { assertAdmin } from "@/lib/auth-guard";
 import { destinationSchema } from "@/lib/validations/destination.schema";
 import type { DestinationFormValues } from "@/types/destination";
+import { slugifyName } from "@/lib/utils/slug";
 import {
     calculateHalalScore,
     FACILITY_TYPES,
@@ -45,6 +46,7 @@ export async function createDestination(values: DestinationFormValues) {
         const destination = await prisma.destination.create({
             data: {
                 ...data,
+                slug: data.slug ?? slugifyName(data.name),
                 description: data.description ?? undefined,
                 status: "PENDING",
                 openingHours: { halalScore },

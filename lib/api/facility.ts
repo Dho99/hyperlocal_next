@@ -1,12 +1,15 @@
 import { api as axios } from "@/lib/axios";
+import type { FacilityScope } from "@/lib/config/facility-scopes";
 import type {
     CreateFacilityInput,
     UpdateFacilityInput,
     Facility,
 } from "@/types/fasilitas";
 
-export async function getFacilities() {
-    const response = await axios.get<{ data: Facility[] }>("/facilities");
+export async function getFacilities(scope?: FacilityScope) {
+    const response = await axios.get<{ data: Facility[] }>("/facilities", {
+        params: scope ? { scope } : undefined,
+    });
     return response.data.data;
 }
 

@@ -79,7 +79,11 @@ export function PenginapanValidationForm({
                 toast.success(
                     data.message || "Status validasi berhasil diperbarui",
                 );
-                router.push("/validasi/penginapan");
+                router.push(
+                    window.location.pathname.startsWith("/kelola")
+                        ? "/kelola/penginapan"
+                        : "/validasi/penginapan",
+                );
                 router.refresh();
             } else {
                 toast.error(data.message || "Gagal memperbarui status");

@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import { Combobox } from "@/components/ui/combobox";
 import {
     Search,
     Plus,
@@ -42,6 +43,14 @@ import { HalalCertification } from "@/lib/generated/prisma";
 type CertificationWithUmkm = HalalCertification & {
     umkm: { id: string; name: string };
 };
+
+const STATUS_OPTIONS = [
+    { value: "all", label: "Semua Status" },
+    { value: "PENDING", label: "Pending" },
+    { value: "VALID", label: "Valid" },
+    { value: "EXPIRED", label: "Kedaluwarsa" },
+    { value: "REVOKED", label: "Dicabut" },
+];
 
 export function CertificationList() {
     const router = useRouter();
@@ -202,17 +211,15 @@ export function CertificationList() {
                                 onChange={(e) => setSearch(e.target.value)}
                             />
                         </div>
-                        <select
-                            className="flex h-9 w-full md:w-[200px] items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        <Combobox
                             value={statusFilter}
-                            onChange={(e) => setStatusFilter(e.target.value)}
-                        >
-                            <option value="all">Semua Status</option>
-                            <option value="PENDING">Pending</option>
-                            <option value="VALID">Valid</option>
-                            <option value="EXPIRED">Kedaluwarsa</option>
-                            <option value="REVOKED">Dicabut</option>
-                        </select>
+                            onValueChange={setStatusFilter}
+                            options={STATUS_OPTIONS}
+                            placeholder="Semua Status"
+                            searchPlaceholder="Cari status..."
+                            ariaLabel="Filter status sertifikasi"
+                            className="h-9 md:w-[200px]"
+                        />
                     </div>
                 </CardContent>
             </Card>

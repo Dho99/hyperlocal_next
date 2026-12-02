@@ -7,7 +7,6 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { accommodationSchema } from "@/lib/validations/accommodation.schema";
 import type { Accommodation, AccommodationFormValues } from "@/types/accommodation";
 import { createAccommodation, updateAccommodation } from "@/lib/api/accommodation";
-import { getDestinationOptions } from "@/lib/api/destination";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { getFacilities } from "@/lib/api/facility";
 import { Button } from "@/components/ui/button";
@@ -35,16 +34,8 @@ import {
     FormMessage,
 } from "@/components/ui/form";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import Image from "next/image";
 import type { Facility } from "@/types/fasilitas";
-import type { Destination } from "@/types/destination";
 
 interface AccommodationFormProps {
     initialData?: Accommodation;
@@ -54,30 +45,28 @@ interface AccommodationFormProps {
 export function AccommodationForm({ initialData, redirectTo }: AccommodationFormProps) {
     const [isPending, startTransition] = useTransition();
     const [masterFacilities, setMasterFacilities] = useState<Facility[]>([]);
-    const [destinationOptions, setDestinationOptions] = useState<
-        Array<Pick<Destination, "id" | "name" | "slug">>
-    >([]);
     const router = useRouter();
 
     useEffect(() => {
-        getFacilities().then(setMasterFacilities).catch(() => toast.error("Gagal memuat data fasilitas"));
-        getDestinationOptions()
-            .then(setDestinationOptions)
-            .catch(() => toast.error("Gagal memuat daftar destinasi"));
+        getFacilities("ACCOMMODATION").then(setMasterFacilities).catch(() => toast.error("Gagal memuat data fasilitas"));
     }, []);
 
     const form = useForm<AccommodationFormValues>({
         resolver: zodResolver(accommodationSchema) as unknown as Resolver<AccommodationFormValues>,
         defaultValues: {
             name: initialData?.name || "",
-            slug: initialData?.slug || "",
-            destinationId: initialData?.destinationId ?? null,
             description: initialData?.description ?? null,
             address: initialData?.address || "",
             city: initialData?.city || "",
             province: initialData?.province || "",
-            latitude: initialData?.latitude ? Number(initialData.latitude) : null,
-            longitude: initialData?.longitude ? Number(initialData.longitude) : null,
+            latitude:
+                initialData?.latitude != null
+                    ? Number(initialData.latitude)
+                    : undefined,
+            longitude:
+                initialData?.longitude != null
+                    ? Number(initialData.longitude)
+                    : undefined,
             phone: initialData?.phone || "",
             website: initialData?.website || "",
             estimatedCost: initialData?.estimatedCost ? Number(initialData.estimatedCost) : null,
@@ -106,13 +95,6 @@ export function AccommodationForm({ initialData, redirectTo }: AccommodationForm
                 }
             }
         });
-    }
-
-    function handleSlugGeneration(e: React.ChangeEvent<HTMLInputElement>) {
-        if (!initialData) {
-            const slug = e.target.value.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "");
-            form.setValue("slug", slug);
-        }
     }
 
     const selectedFacilityIds = form.watch("facilityIds") || [];
@@ -160,62 +142,8 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                                     <FormItem>
                                         <FormLabel>Nama Penginapan</FormLabel>
                                         <FormControl>
-                                            <Input {...field} onChange={(e) => { field.onChange(e); handleSlugGeneration(e); }} placeholder="Nama penginapan" />
+                                            <Input {...field} placeholder="Nama penginapan" />
                                         </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="slug"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Slug</FormLabel>
-                                        <FormControl>
-                                            <Input {...field} placeholder="nama-penginapan" />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="destinationId"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Destinasi Terkait</FormLabel>
-                                        <Select
-                                            value={field.value ?? "none"}
-                                            onValueChange={(value) =>
-                                                field.onChange(
-                                                    value === "none" ? null : value,
-                                                )
-                                            }
-                                        >
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Pilih destinasi" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="none">
-                                                    Tidak terhubung
-                                                </SelectItem>
-                                                {destinationOptions.map((destination) => (
-                                                    <SelectItem
-                                                        key={destination.id}
-                                                        value={destination.id}
-                                                    >
-                                                        {destination.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <p className="text-xs text-muted-foreground">
-                                            Penginapan akan muncul di peta destinasi
-                                            yang dipilih.
-                                        </p>
                                         <FormMessage />
                                     </FormItem>
                                 )}
@@ -326,7 +254,7 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                                         <FormItem>
                                             <FormLabel>Latitude</FormLabel>
                                             <FormControl>
-                                                <Input type="number" step="any" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)} />
+                                                <Input type="number" step="any" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -339,7 +267,7 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                                         <FormItem>
                                             <FormLabel>Longitude</FormLabel>
                                             <FormControl>
-                                                <Input type="number" step="any" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)} />
+                                                <Input type="number" step="any" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -354,6 +282,10 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                                     form.setValue("longitude", lng);
                                 }}
                             />
+                            <p className="text-xs text-muted-foreground">
+                                Penginapan otomatis tampil pada destinasi yang
+                                radius keterjangkauannya mencakup koordinat ini.
+                            </p>
                         </CardContent>
                     </Card>
                 </div>
@@ -412,7 +344,10 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                                 </label>
                             ))}
                             {masterFacilities.length === 0 && (
-                                <p className="text-sm text-stone-500 col-span-full">Memuat fasilitas...</p>
+                                <p className="text-sm text-stone-500 col-span-full">
+                                    Belum ada fasilitas penginapan. Tambahkan
+                                    melalui halaman Manajemen Fasilitas.
+                                </p>
                             )}
                         </div>
                     </CardContent>

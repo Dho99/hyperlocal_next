@@ -5,6 +5,7 @@ import {
     CursorPaginationParams,
 } from "@/lib/pagination/cursorPagination";
 import { CategoryType } from "../generated/prisma";
+import { makeUniqueSlug, slugifyName } from "@/lib/utils/slug";
 
 export async function getPaginatedCategories(
     params: CursorPaginationParams & { search?: string; type?: CategoryType },
@@ -45,10 +46,18 @@ export async function getCategories(type?: CategoryType) {
 }
 
 export async function createCategory(data: CategoryFormValues) {
+    const existingSlugs = await prisma.category.findMany({
+        where: { type: data.type },
+        select: { slug: true },
+    });
+    const slug = makeUniqueSlug(
+        slugifyName(data.name),
+        new Set(existingSlugs.map((item) => item.slug)),
+    );
     return await prisma.category.create({
         data: {
             name: data.name,
-            slug: data.slug,
+            slug,
             description: data.description,
             type: data.type,
         },
@@ -60,7 +69,6 @@ export async function updateCategory(id: string, data: CategoryFormValues) {
         where: { id },
         data: {
             name: data.name,
-            slug: data.slug,
             description: data.description,
             type: data.type,
         },

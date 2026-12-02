@@ -2,6 +2,7 @@ import Image from "next/image";
 import { ImageIcon, ShieldCheck, MapPin, Star, Clock } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BookmarkButton } from "@/components/destinations/bookmark-button";
+import { EntityImage } from "@/components/ui/entity-image";
 import type { GalleryImage } from "@/fitur/destinasi/data/destinasi-detail-data";
 import type { Destination } from "@/types/destination";
 
@@ -28,7 +29,7 @@ function getTodayIndoKey(): string {
     return days[new Date().getDay()];
 }
 
-function getDestinationOpeningStatus(openingHours: any): { isOpen: boolean; text: string } | null {
+function getDestinationOpeningStatus(openingHours: unknown): { isOpen: boolean; text: string } | null {
     if (!openingHours || typeof openingHours !== "object") return null;
 
     const today = getTodayIndoKey();
@@ -74,23 +75,19 @@ export function HeroGallery({
     return (
         <section className="grid grid-cols-1 md:grid-cols-[minmax(0,3fr)_minmax(0,220px)] gap-2 md:gap-3 h-auto md:h-[614px] rounded-xl overflow-hidden shadow-md">
             <div className="bg-accent relative group min-h-[380px] md:min-h-0">
-                {primaryImage ? (
-                    <Image
-                        src={primaryImage}
-                        alt={destination.name}
-                        fill
-                        className={cn(
-                            "object-cover transition-transform duration-700 group-hover:scale-105",
-                            heroLoaded ? "opacity-100" : "opacity-0",
-                        )}
-                        onLoad={onHeroLoad}
-                        priority
-                    />
-                ) : (
-                    <div className="flex h-full items-center justify-center">
-                        <ImageIcon className="h-16 w-16 text-border" />
-                    </div>
-                )}
+                <EntityImage
+                    src={primaryImage}
+                    type="destination"
+                    categoryName={destination.category?.name}
+                    alt={destination.name}
+                    fill
+                    className={cn(
+                        "object-cover transition-transform duration-700 group-hover:scale-105",
+                        heroLoaded ? "opacity-100" : "opacity-0",
+                    )}
+                    onLoad={onHeroLoad}
+                    priority
+                />
                 {onImageClick && primaryImage && (
                     <button
                         type="button"
@@ -134,7 +131,7 @@ export function HeroGallery({
                         {/* Rating */}
                         {destination.rating != null && (
                             <div className="flex items-center gap-1.5 drop-shadow">
-                                <Star className="size-4 fill-amber-400 text-amber-400" />
+                                <Star className="size-5 fill-amber-400 text-amber-400" />
                                 <span className="font-bold text-white">
                                     {destination.rating.toFixed(1)}
                                     <span className="text-[9px] font-medium opacity-75">

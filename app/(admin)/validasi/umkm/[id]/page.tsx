@@ -11,6 +11,7 @@ import {
     ChevronLeft,
 } from "lucide-react";
 import { UmkmValidationForm } from "./umkm-validation-form";
+import { EntityImage } from "@/components/ui/entity-image";
 
 const FACILITY_ICONS: Record<string, string> = {
     MOSQUE: "\u{1F54C}",
@@ -32,7 +33,6 @@ export default async function ValidasiUmkmDetailPage({ params }: PageProps) {
         where: { id },
         include: {
             category: true,
-            destination: true,
             images: { orderBy: { isPrimary: "desc" }, take: 1 },
             certifications: { orderBy: { createdAt: "asc" } },
             umkmHalalFacilities: {
@@ -80,15 +80,16 @@ export default async function ValidasiUmkmDetailPage({ params }: PageProps) {
                 <div className="lg:col-span-3 space-y-6">
                     {/* Profile Card */}
                     <div className="border border-stone-200 bg-white overflow-hidden">
-                        {primaryImage && (
-                            <div className="aspect-video bg-stone-100 overflow-hidden">
-                                <img
-                                    src={primaryImage}
-                                    alt={umkm.name}
-                                    className="w-full h-full object-cover"
-                                />
-                            </div>
-                        )}
+                        <div className="relative aspect-video bg-stone-100 overflow-hidden">
+                            <EntityImage
+                                src={primaryImage}
+                                type="umkm"
+                                categoryName={umkm.category?.name}
+                                alt={umkm.name}
+                                fill
+                                className="object-cover"
+                            />
+                        </div>
                         <div className="p-5 space-y-5">
                             <div className="flex items-start justify-between">
                                 <div className="flex items-center gap-3">
@@ -127,10 +128,10 @@ export default async function ValidasiUmkmDetailPage({ params }: PageProps) {
                                         <span>{umkm.phone}</span>
                                     </div>
                                 )}
-                                {umkm.destination && (
+                                {umkm.address && (
                                     <div className="flex items-center gap-2 text-stone-600">
                                         <MapPin className="w-4 h-4 text-stone-400 shrink-0" />
-                                        <span>{umkm.destination.name}</span>
+                                        <span>{umkm.address}</span>
                                     </div>
                                 )}
                                 <div className="flex items-center gap-2 text-stone-600">

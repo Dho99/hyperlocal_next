@@ -12,6 +12,7 @@ import {
     DialogClose,
 } from "@/components/ui/dialog";
 import type { DashboardMapDestination } from "@/types/map-viewer";
+import { EntityImage } from "@/components/ui/entity-image";
 import { useActiveCoverageAreas } from "@/hooks/use-active-coverage-areas";
 import { cn } from "@/lib/utils";
 
@@ -161,18 +162,14 @@ export function HeroMapSection() {
                             <div className="grid grid-cols-[1.2fr_1fr] gap-4 items-stretch">
                                 {/* Left Column (Image) */}
                                 <div className="relative w-full min-h-[170px] overflow-hidden rounded-2xl bg-muted border border-border/40 shadow-inner">
-                                    {selected.image ? (
-                                        <img
-                                            src={selected.image}
-                                            alt={`Foto ${selected.name}`}
-                                            className="h-full w-full object-cover absolute inset-0"
-                                            loading="lazy"
-                                        />
-                                    ) : (
-                                        <div className="flex h-full w-full items-center justify-center px-2 text-center text-xs font-medium text-slate-500 absolute inset-0">
-                                            Gambar tidak tersedia
-                                        </div>
-                                    )}
+                                    <EntityImage
+                                        src={selected.image}
+                                        type="destination"
+                                        categoryName={selected.category}
+                                        alt={`Foto ${selected.name}`}
+                                        fill
+                                        className="object-cover"
+                                    />
                                 </div>
 
                                 {/* Right Column */}

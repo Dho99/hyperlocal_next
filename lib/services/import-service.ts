@@ -68,7 +68,6 @@ const UMKM_COLUMNS = [
   { key: "description", label: "Deskripsi" },
   { key: "categoryName", label: "Kategori*" },
   { key: "coverageAreaName", label: "Wilayah Cakupan" },
-  { key: "destinationName", label: "Destinasi Terkait" },
 ] as const;
 
 const ACCOMMODATION_COLUMNS = [
@@ -133,7 +132,6 @@ const IMPORT_HEADER_ALIASES: Record<string, string[]> = {
   owner: ["pemilik", "owner", "namapemilik"],
   phone: ["telepon", "phone", "telp", "nomortelepon", "kontak"],
   estimatedCost: ["estimasibiaya", "estimatedcost", "biaya", "harga", "tarif"],
-  destinationName: ["destinasiterkait", "destinationname", "destinasi", "destination"],
   website: ["website", "situs", "situsweb", "url"],
   facilityType: ["tipefasilitas", "facilitytype", "tipe", "jenisfasilitas"],
   weight: ["bobot", "weight"],
@@ -776,16 +774,14 @@ async function prepareUmkms(
 ): Promise<ImportPreparation<Prisma.UmkmCreateManyInput>> {
   const errors: ImportError[] = [];
 
-  const [categories, coverageAreas, destinations, existing] = await Promise.all([
+  const [categories, coverageAreas, existing] = await Promise.all([
     prisma.category.findMany({ where: { type: "UMKM" }, select: { id: true, name: true } }),
     prisma.coverageArea.findMany({ select: { id: true, name: true } }),
-    prisma.destination.findMany({ select: { id: true, name: true } }),
     prisma.umkm.findMany({ select: { slug: true } }),
   ]);
 
   const catMap = new Map(categories.map((c) => [c.name.toLowerCase(), c.id]));
   const areaMap = new Map(coverageAreas.map((a) => [a.name.toLowerCase(), a.id]));
-  const destMap = new Map(destinations.map((d) => [d.name.toLowerCase(), d.id]));
   const slugs = new Set(existing.map((u) => u.slug));
 
   const toInsert: Prisma.UmkmCreateManyInput[] = [];
@@ -822,10 +818,6 @@ async function prepareUmkms(
       coverageAreaId = found;
     }
 
-    const destinationId = data.destinationName
-      ? (destMap.get(data.destinationName.toLowerCase()) ?? null)
-      : null;
-
     const latitude = parseCoordinate(data.latitude);
     const longitude = parseCoordinate(data.longitude);
     const estimatedCost = data.estimatedCost ? parseFloat(data.estimatedCost) : null;
@@ -847,7 +839,6 @@ async function prepareUmkms(
       owner,
       categoryId,
       coverageAreaId,
-      destinationId,
       address: data.address ?? null,
       phone: data.phone ?? null,
       estimatedCost: estimatedCost,

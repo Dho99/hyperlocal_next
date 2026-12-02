@@ -37,6 +37,43 @@ export async function requireManager() {
     return session;
 }
 
+type ManagerSession = NonNullable<
+    Awaited<ReturnType<typeof requireManager>>
+>;
+
+/**
+ * Admin can manage every entity. A manager can only manage entities of their
+ * own type that are assigned to their account.
+ */
+export function canManageOwnedEntity(
+    session: ManagerSession,
+    managerType: "DESTINATION" | "UMKM" | "ACCOMMODATION",
+    managerId: string | null | undefined,
+): boolean {
+    if (session.user.role === "admin") return true;
+    return (
+        session.user.role === "manager" &&
+        session.user.managerType === managerType &&
+        managerId === session.user.id
+    );
+}
+
+/**
+ * Admin can manage every destination. A destination manager can only manage
+ * the destination assigned to their account.
+ */
+export function canManageDestination(
+    session: ManagerSession,
+    destination: { managerId: string | null } | null | undefined,
+): boolean {
+    if (!destination) return false;
+    return canManageOwnedEntity(
+        session,
+        "DESTINATION",
+        destination.managerId,
+    );
+}
+
 export function isManagerOfType(
     session: Awaited<ReturnType<typeof requireManager>>,
     type: "DESTINATION" | "UMKM" | "ACCOMMODATION",

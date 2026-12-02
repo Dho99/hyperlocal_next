@@ -80,7 +80,6 @@ export async function GET(request: Request) {
                 take: 1,
                 select: { imageUrl: true },
               },
-              destination: { select: { city: true } },
             },
           }),
         ]);
@@ -111,7 +110,7 @@ export async function GET(request: Request) {
               name: u.name,
               slug: u.slug,
               type: "UMKM",
-              subtitle: u.destination?.city || u.address || "-",
+              subtitle: u.address || "-",
               imageUrl: u.images[0]?.imageUrl ?? null,
               savedAt: b.createdAt,
             });

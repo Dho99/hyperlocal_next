@@ -1,6 +1,6 @@
-import Image from "next/image";
-import { Store, Star, CheckCircle2 } from "lucide-react";
+import { Star, CheckCircle2 } from "lucide-react";
 import { formatDistance, type NearbyUmkm } from "@/fitur/destinasi/data/destinasi-detail-data";
+import { EntityImage } from "@/components/ui/entity-image";
 
 interface UmkmSectionProps {
     umkms: NearbyUmkm[];
@@ -22,19 +22,15 @@ export function UmkmSection({ umkms }: UmkmSectionProps) {
                     >
                         <div className="flex gap-3 p-3">
                             <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-accent">
-                                {umkm.primaryImage ? (
-                                    <Image
-                                        src={umkm.primaryImage}
-                                        alt={umkm.name}
-                                        fill
-                                        sizes="80px"
-                                        className="object-cover"
-                                    />
-                                ) : (
-                                    <div className="flex h-full items-center justify-center">
-                                        <Store className="size-7 text-border" />
-                                    </div>
-                                )}
+                                <EntityImage
+                                    src={umkm.primaryImage}
+                                    type="umkm"
+                                    categoryName={umkm.category?.name}
+                                    alt={umkm.name}
+                                    fill
+                                    sizes="80px"
+                                    className="object-cover"
+                                />
                             </div>
                             <div className="min-w-0 flex-1">
                                 <div className="flex items-start justify-between gap-2">

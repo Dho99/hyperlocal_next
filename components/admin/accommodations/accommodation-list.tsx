@@ -24,6 +24,10 @@ import {
     Loader2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
+import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -37,6 +41,13 @@ import {
 import { toast } from "sonner";
 import type { Accommodation } from "@/types/accommodation";
 
+
+const STATUS_FILTER_OPTIONS = [
+    { value: "", label: "Semua Status" },
+    { value: "PENDING", label: "Pending" },
+    { value: "APPROVED", label: "Disetujui" },
+    { value: "REJECTED", label: "Ditolak" },
+];
 
 const statusBadge: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "success" | "outline" }> = {
     PENDING: { label: "Pending", variant: "secondary" },
@@ -71,6 +82,7 @@ export function AccommodationList() {
         url: "/api/accommodations",
         params,
     });
+    const bulk = useBulkSelection(filtered);
 
     async function handleDelete() {
         if (!selectedAccommodation) return;
@@ -99,23 +111,42 @@ export function AccommodationList() {
                         className="pl-10"
                     />
                 </div>
-                <select
+                <Combobox
                     value={statusFilter}
-                    onChange={(event) => setStatusFilter(event.target.value)}
-                    className="h-10 rounded-md border border-border bg-background px-3 text-sm"
-                    aria-label="Filter status penginapan"
-                >
-                    <option value="">Semua Status</option>
-                    <option value="PENDING">Pending</option>
-                    <option value="APPROVED">Disetujui</option>
-                    <option value="REJECTED">Ditolak</option>
-                </select>
+                    onValueChange={setStatusFilter}
+                    options={STATUS_FILTER_OPTIONS}
+                    placeholder="Semua Status"
+                    searchPlaceholder="Cari status..."
+                    ariaLabel="Filter status penginapan"
+                    className="h-10 sm:w-[180px]"
+                />
             </div>
+
+            <BulkDeleteBar
+                entity="accommodation"
+                entityLabel="penginapan"
+                selectedIds={bulk.selectedIds}
+                onClear={bulk.clear}
+                onDeleted={refresh}
+            />
 
             <div className="rounded-xl border border-border bg-card overflow-hidden">
                 <Table>
                     <TableHeader>
                         <TableRow>
+                            <TableHead className="w-10">
+                                <Checkbox
+                                    checked={
+                                        bulk.allSelected
+                                            ? true
+                                            : bulk.isIndeterminate
+                                              ? "indeterminate"
+                                              : false
+                                    }
+                                    onCheckedChange={bulk.toggleAll}
+                                    aria-label="Pilih semua penginapan"
+                                />
+                            </TableHead>
                             <TableHead>Nama</TableHead>
                             <TableHead>Kota</TableHead>
                             <TableHead>Status</TableHead>
@@ -128,6 +159,15 @@ export function AccommodationList() {
                             const badge = statusBadge[accommodation.validationStatus] ?? statusBadge.PENDING;
                             return (
                                 <TableRow key={accommodation.id}>
+                                    <TableCell>
+                                        <Checkbox
+                                            checked={bulk.isSelected(accommodation.id)}
+                                            onCheckedChange={() =>
+                                                bulk.toggle(accommodation.id)
+                                            }
+                                            aria-label={`Pilih ${accommodation.name}`}
+                                        />
+                                    </TableCell>
                                     <TableCell>
                                         <div className="flex items-center gap-3 min-w-0">
                                             <div className="size-10 rounded-lg bg-stone-100 flex items-center justify-center shrink-0">
@@ -166,7 +206,7 @@ export function AccommodationList() {
                         })}
                         {filtered.length === 0 && !isLoading && (
                             <TableRow>
-                                <TableCell colSpan={5} className="text-center py-8 text-stone-500">
+                                <TableCell colSpan={6} className="text-center py-8 text-stone-500">
                                     {search ? "Tidak ada penginapan yang sesuai" : "Belum ada penginapan"}
                                 </TableCell>
                             </TableRow>

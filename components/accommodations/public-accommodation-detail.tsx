@@ -2,12 +2,12 @@
 
 import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import { MapPin, Star, Phone, Globe, ArrowLeft, Building, Loader2 } from "lucide-react";
 import dynamic from "next/dynamic";
 import { getApiErrorMessage } from "@/lib/api-error";
 import type { Accommodation } from "@/types/accommodation";
 import { ReportDialog } from "@/components/report/report-dialog";
+import { EntityImage } from "@/components/ui/entity-image";
 import { PhotoGallery } from "@/components/ui/photo-gallery";
 import { PhotoAttribution } from "@/components/ui/photo-attribution";
 import {
@@ -98,20 +98,21 @@ export function PublicAccommodationDetail({ identifier }: PublicAccommodationDet
         </button>
 
         <div className="relative aspect-[21/9] rounded-2xl overflow-hidden bg-muted shadow-md">
-          {primaryImage ? (
-            <>
-              <Image src={primaryImage} alt={accommodation.name} fill className="object-cover" sizes="(max-width: 1024px) 100vw, 900px" />
-              <button
-                type="button"
-                onClick={() => lightbox.openAt(primaryIndex)}
-                aria-label={`Lihat galeri foto ${accommodation.name}`}
-                className="absolute inset-0 cursor-zoom-in focus:outline-none"
-              />
-            </>
-          ) : (
-            <div className="flex h-full items-center justify-center">
-              <Building className="h-16 w-16 text-muted-foreground" />
-            </div>
+          <EntityImage
+            src={primaryImage}
+            type="accommodation"
+            alt={accommodation.name}
+            fill
+            className="object-cover"
+            sizes="(max-width: 1024px) 100vw, 900px"
+          />
+          {primaryImage && (
+            <button
+              type="button"
+              onClick={() => lightbox.openAt(primaryIndex)}
+              aria-label={`Lihat galeri foto ${accommodation.name}`}
+              className="absolute inset-0 cursor-zoom-in focus:outline-none"
+            />
           )}
         </div>
         <PhotoAttribution

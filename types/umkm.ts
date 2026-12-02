@@ -1,6 +1,5 @@
 import { umkmSchema, type UmkmFormValues } from "@/lib/validations/umkm.schema";
 import { Category } from "./category";
-import { Destination } from "./destination";
 
 export type { UmkmFormValues };
 export { umkmSchema };
@@ -70,7 +69,6 @@ export interface Umkm {
     id: string;
     owner: string | null;
     coverageAreaId: string | null;
-    destinationId: string | null;
     categoryId: string | null;
     name: string;
     slug: string;
@@ -94,7 +92,6 @@ export interface Umkm {
 
     // Relations
     category?: Category | null;
-    destination?: Destination | null;
     images?: UmkmImage[];
     certifications?: HalalCertification[];
     facilities?: UmkmHalalFacility[];
@@ -106,7 +103,6 @@ export type CreateUmkmInput = Omit<
     | "createdAt"
     | "updatedAt"
     | "category"
-    | "destination"
     | "images"
     | "certifications"
 >;

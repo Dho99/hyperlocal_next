@@ -1,5 +1,8 @@
+import type { FacilityScope } from "@/lib/config/facility-scopes";
+
 export interface Facility {
     id: string;
+    scope: FacilityScope;
     name: string;
     description: string | null;
     facilityType: string | null;

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Combobox } from "@/components/ui/combobox";
 import { StarRatingDisplay, StarRatingInput } from "@/components/ui/star-rating";
 import {
     CONFIDENCE_DESCRIPTIONS,
@@ -17,13 +18,6 @@ import {
     CardHeader,
     CardTitle,
 } from "@/components/ui/card";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import {
     Trash2,
     Loader2,
@@ -187,23 +181,22 @@ export function EvidencePanel({ destinationId, records, onChanged }: EvidencePan
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                             <div>
                                 <label className="text-xs font-medium">Tipe Evidence</label>
-                                <Select
+                                <Combobox
                                     value={form.evidenceType}
-                                    onValueChange={(v) =>
-                                        setForm((f) => ({ ...f, evidenceType: v }))
+                                    onValueChange={(value) =>
+                                        setForm((f) => ({
+                                            ...f,
+                                            evidenceType: value,
+                                        }))
                                     }
-                                >
-                                    <SelectTrigger>
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {EVIDENCE_TYPES.map((t) => (
-                                            <SelectItem key={t} value={t}>
-                                                {t}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                    options={EVIDENCE_TYPES.map((type) => ({
+                                        value: type,
+                                        label: type,
+                                    }))}
+                                    placeholder="Pilih tipe evidence"
+                                    searchPlaceholder="Cari tipe..."
+                                    ariaLabel="Tipe evidence"
+                                />
                             </div>
                             <div>
                                 <label className="text-xs font-medium">Sumber Data</label>

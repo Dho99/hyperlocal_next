@@ -3,15 +3,36 @@ import { prisma } from "@/lib/prisma";
 import { processValidationSchema } from "@/lib/validations/unified-validation";
 import { processDestinationValidationSchema } from "@/lib/validations/halal-validation.schema";
 import { ZodError } from "zod";
-import { requireAdmin } from "@/lib/auth-guard";
+import { requireAdmin, requireManager } from "@/lib/auth-guard";
 import { calculateAndSaveAssessment } from "@/lib/services/acesh/assessment-recalculation-service";
 import { auditLog } from "@/lib/audit";
+import type { Prisma } from "@/lib/generated/prisma";
+
+type ValidationAccessRecord = {
+    destination?: { managerId: string | null } | null;
+    certification?: { umkm?: { managerId: string | null } | null } | null;
+};
+
+function canAccessValidation(
+    session: NonNullable<Awaited<ReturnType<typeof requireManager>>>,
+    validation: ValidationAccessRecord,
+) {
+    if (session.user.role === "admin") return true;
+    if (session.user.managerType === "DESTINATION") {
+        return validation.destination?.managerId === session.user.id;
+    }
+    if (session.user.managerType === "UMKM") {
+        return validation.certification?.umkm?.managerId === session.user.id;
+    }
+    return false;
+}
 
 export async function GET(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
-    if (!(await requireAdmin())) return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
+    const session = await requireManager();
+    if (!session) return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     try {
         const { id } = await params;
         const validation = await prisma.halalValidation.findUnique({
@@ -71,7 +92,20 @@ export async function GET(
                     { status: 404 }
                 );
             }
+            if (!canAccessValidation(session, byDest)) {
+                return NextResponse.json(
+                    { success: false, message: "Forbidden" },
+                    { status: 403 },
+                );
+            }
             return NextResponse.json({ success: true, data: byDest });
+        }
+
+        if (!canAccessValidation(session, validation)) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden" },
+                { status: 403 },
+            );
         }
 
         return NextResponse.json({ success: true, data: validation });
@@ -88,17 +122,41 @@ export async function PATCH(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
 ) {
-    const session = await requireAdmin();
+    const session = await requireManager();
     if (!session) return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 });
     const validatorId = session.user.id;
     try {
         const { id } = await params;
         const body = await request.json();
 
-        const currentValidation = await prisma.halalValidation.findUnique({
+        let currentValidation = await prisma.halalValidation.findUnique({
             where: { id },
-            select: { certificationId: true, destinationId: true },
+            select: {
+                id: true,
+                certificationId: true,
+                destinationId: true,
+                destination: { select: { managerId: true } },
+                certification: {
+                    select: { umkm: { select: { managerId: true } } },
+                },
+            },
         });
+
+        if (!currentValidation) {
+            currentValidation = await prisma.halalValidation.findFirst({
+                where: { destinationId: id },
+                orderBy: { createdAt: "desc" },
+                select: {
+                    id: true,
+                    certificationId: true,
+                    destinationId: true,
+                    destination: { select: { managerId: true } },
+                    certification: {
+                        select: { umkm: { select: { managerId: true } } },
+                    },
+                },
+            });
+        }
 
         if (!currentValidation) {
             return NextResponse.json(
@@ -106,6 +164,15 @@ export async function PATCH(
                 { status: 404 }
             );
         }
+
+        if (!canAccessValidation(session, currentValidation)) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden" },
+                { status: 403 },
+            );
+        }
+
+        const validationId = currentValidation.id;
 
         // Destination validation path
         if (currentValidation.destinationId) {
@@ -115,7 +182,7 @@ export async function PATCH(
 
             const result = await prisma.$transaction(async (tx) => {
                 const validation = await tx.halalValidation.update({
-                    where: { id },
+                    where: { id: validationId },
                     data: {
                         status: validatedData.status,
                         notes: validatedData.notes,
@@ -131,7 +198,9 @@ export async function PATCH(
                     data: {
                         status: isApproved ? "APPROVED" : "REJECTED",
                         validatedScore: validatedData.adminScore,
-                        categoryScores: (validatedData.categoryScores ?? null) as any,
+                        categoryScores: validatedData.categoryScores
+                            ? (validatedData.categoryScores as unknown as Prisma.InputJsonValue)
+                            : undefined,
                     },
                 });
 
@@ -141,7 +210,7 @@ export async function PATCH(
             try {
                 await calculateAndSaveAssessment(currentValidation.destinationId, validatorId, "Validasi destinasi diperbarui");
             } catch (recalcError) { console.error("ACES-H recalculation after validation failed:", recalcError); }
-            void auditLog({ userId: validatorId, action: isApproved ? "validation.approve" : "validation.reject", target: "halalValidation", targetId: id, ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null, userAgent: request.headers.get("user-agent") });
+            void auditLog({ userId: validatorId, action: isApproved ? "validation.approve" : "validation.reject", target: "halalValidation", targetId: validationId, ip: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? null, userAgent: request.headers.get("user-agent") });
             return NextResponse.json({ success: true, message: isApproved ? "Destinasi berhasil divalidasi" : "Destinasi ditolak", data: result }, { status: 200 });
         }
 
@@ -159,7 +228,7 @@ export async function PATCH(
 
         const result = await prisma.$transaction(async (tx) => {
             const validation = await tx.halalValidation.update({
-                where: { id },
+                where: { id: validationId },
                 data: {
                     status: validatedData.status,
                     notes: validatedData.notes,
@@ -227,7 +296,7 @@ export async function DELETE(
             { success: true, message: "Data validasi berhasil dihapus" },
             { status: 200 }
         );
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error("DELETE validation [id] error:", error);
         return NextResponse.json(
             { success: false, message: "Gagal menghapus data validasi" },

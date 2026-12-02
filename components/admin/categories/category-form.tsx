@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
+import type { Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { categorySchema } from "@/lib/validations/destinasi-kategori.schema";
 import type { Category, CategoryFormValues } from "@/types/destinasi-kategori";
@@ -30,10 +31,9 @@ export function CategoryForm({ initialData, onSuccess, type = CategoryType.DESTI
     const router = useRouter();
 
     const form = useForm<CategoryFormValues>({
-        resolver: zodResolver(categorySchema),
+        resolver: zodResolver(categorySchema) as unknown as Resolver<CategoryFormValues>,
         defaultValues: {
             name: initialData?.name || "",
-            slug: initialData?.slug || "",
             description: initialData?.description || "",
             type: initialData?.type || type,
         },
@@ -42,7 +42,6 @@ export function CategoryForm({ initialData, onSuccess, type = CategoryType.DESTI
     useEffect(() => {
         form.reset({
             name: initialData?.name || "",
-            slug: initialData?.slug || "",
             description: initialData?.description || "",
             type: initialData?.type || type,
         });
@@ -73,15 +72,7 @@ export function CategoryForm({ initialData, onSuccess, type = CategoryType.DESTI
 
     // Auto-generate slug from name
     const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const name = e.target.value;
-        form.setValue("name", name);
-        if (!initialData) {
-            const slug = name
-                .toLowerCase()
-                .replace(/ /g, "-")
-                .replace(/[^\w-]+/g, "");
-            form.setValue("slug", slug);
-        }
+        form.setValue("name", e.target.value);
     };
 
     return (
@@ -104,20 +95,6 @@ export function CategoryForm({ initialData, onSuccess, type = CategoryType.DESTI
                 {form.formState.errors.name && (
                     <p className="text-xs text-destructive">
                         {form.formState.errors.name.message}
-                    </p>
-                )}
-            </div>
-
-            <div className="space-y-2">
-                <Label htmlFor="slug">Slug</Label>
-                <Input
-                    id="slug"
-                    placeholder="wisata-alam"
-                    {...form.register("slug")}
-                />
-                {form.formState.errors.slug && (
-                    <p className="text-xs text-destructive">
-                        {form.formState.errors.slug.message}
                     </p>
                 )}
             </div>

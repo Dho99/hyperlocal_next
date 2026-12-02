@@ -3,16 +3,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
+import { ManagerEntityTable } from "@/components/manager/manager-entity-table";
+import { getEntityReportCounts } from "@/lib/services/manager-feedback-service";
 
 export default async function ManagerUmkmPage() {
     const session = await auth.api.getSession({ headers: await headers() });
@@ -33,10 +26,15 @@ export default async function ManagerUmkmPage() {
         select: {
             id: true,
             name: true,
+            slug: true,
+            address: true,
             validationStatus: true,
             createdAt: true,
+            rating: true,
+            reviewCount: true,
         },
     });
+    const reportCounts = await getEntityReportCounts("umkm", umkms);
 
     return (
         <div className="space-y-6">
@@ -54,47 +52,23 @@ export default async function ManagerUmkmPage() {
                 </Button>
             </div>
 
-            <div className="rounded-lg border bg-card">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Nama</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead>Didaftarkan</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {umkms.length === 0 ? (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={3}
-                                    className="py-10 text-center text-sm text-muted-foreground"
-                                >
-                                    Belum ada UMKM. Tambahkan UMKM pertama Anda.
-                                </TableCell>
-                            </TableRow>
-                        ) : (
-                            umkms.map((umkm) => (
-                                <TableRow key={umkm.id}>
-                                    <TableCell className="font-medium">
-                                        {umkm.name}
-                                    </TableCell>
-                                    <TableCell>
-                                        <Badge variant="outline">
-                                            {umkm.validationStatus}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell className="text-xs text-muted-foreground">
-                                        {umkm.createdAt.toLocaleDateString(
-                                            "id-ID",
-                                        )}
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
+            <ManagerEntityTable
+                entity="umkm"
+                entityLabel="UMKM"
+                subtitleLabel="Alamat"
+                emptyMessage="Belum ada UMKM. Tambahkan UMKM pertama Anda."
+                rows={umkms.map((umkm) => ({
+                    id: umkm.id,
+                    name: umkm.name,
+                    subtitle: umkm.address,
+                    status: umkm.validationStatus,
+                    createdAt: umkm.createdAt.toISOString(),
+                    rating: umkm.rating,
+                    reviewCount: umkm.reviewCount,
+                    reportCount: reportCounts.get(umkm.id) ?? 0,
+                    validationHref: `/kelola/validasi/umkm/${umkm.id}`,
+                }))}
+            />
         </div>
     );
 }

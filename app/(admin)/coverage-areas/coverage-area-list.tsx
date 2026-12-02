@@ -28,13 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import {
     Table,
     TableBody,
@@ -44,6 +38,9 @@ import {
     TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import {
     Card,
     CardContent,
@@ -197,6 +194,7 @@ export function CoverageAreaList() {
     } = useCursorPagination<CoverageArea>({
         url: "/api/admin/coverage-areas",
     });
+    const bulk = useBulkSelection(areas);
 
     function openCreateDialog() {
         setEditingArea(null);
@@ -401,9 +399,29 @@ export function CoverageAreaList() {
                         </div>
                     ) : (
                         <>
+                        <BulkDeleteBar
+                            entity="coverageArea"
+                            entityLabel="area cakupan"
+                            selectedIds={bulk.selectedIds}
+                            onClear={bulk.clear}
+                            onDeleted={fetchAreas}
+                        />
                         <Table>
                             <TableHeader>
                                 <TableRow>
+                                    <TableHead className="w-10">
+                                        <Checkbox
+                                            checked={
+                                                bulk.allSelected
+                                                    ? true
+                                                    : bulk.isIndeterminate
+                                                      ? "indeterminate"
+                                                      : false
+                                            }
+                                            onCheckedChange={bulk.toggleAll}
+                                            aria-label="Pilih semua area cakupan"
+                                        />
+                                    </TableHead>
                                     <TableHead>Nama Wilayah</TableHead>
                                     <TableHead>Level</TableHead>
                                     <TableHead>Status</TableHead>
@@ -416,6 +434,15 @@ export function CoverageAreaList() {
                             <TableBody>
                                 {areas.map((area) => (
                                     <TableRow key={area.id}>
+                                        <TableCell>
+                                            <Checkbox
+                                                checked={bulk.isSelected(area.id)}
+                                                onCheckedChange={() =>
+                                                    bulk.toggle(area.id)
+                                                }
+                                                aria-label={`Pilih ${area.name}`}
+                                            />
+                                        </TableCell>
                                         <TableCell className="font-medium">
                                             {area.name}
                                         </TableCell>
@@ -535,29 +562,20 @@ export function CoverageAreaList() {
                                 >
                                     Level Wilayah
                                 </Label>
-                                <Select
+                                <Combobox
                                     value={form.level}
-                                    onValueChange={(v) =>
+                                    onValueChange={(value) =>
                                         setForm((prev) => ({
                                             ...prev,
-                                            level: v,
+                                            level: value,
                                         }))
                                     }
-                                >
-                                    <SelectTrigger className="text-base h-11">
-                                        <SelectValue placeholder="Pilih level" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {LEVEL_OPTIONS.map((opt) => (
-                                            <SelectItem
-                                                key={opt.value}
-                                                value={opt.value}
-                                            >
-                                                {opt.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                    options={LEVEL_OPTIONS}
+                                    placeholder="Pilih level"
+                                    searchPlaceholder="Cari level..."
+                                    ariaLabel="Level wilayah"
+                                    className="h-11 text-base"
+                                />
                             </div>
                             <div className="space-y-2">
                                 <Label

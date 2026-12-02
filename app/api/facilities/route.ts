@@ -9,10 +9,18 @@ import { headers } from "next/headers";
 import { facilitySchema } from "@/lib/validations/facility.schema";
 import { ZodError } from "zod";
 import { getErrorMessage } from "@/lib/api-error";
+import {
+    isFacilityScope,
+    type FacilityScope,
+} from "@/lib/config/facility-scopes";
 
 export async function GET(request: Request) {
     try {
         const { searchParams } = new URL(request.url);
+        const scopeParam = searchParams.get("scope");
+        const scope: FacilityScope | undefined = isFacilityScope(scopeParam)
+            ? scopeParam
+            : undefined;
 
         // Paginated mode for the admin list; bare GET still returns all
         // facilities (used by the destination/accommodation form pickers).
@@ -29,11 +37,12 @@ export async function GET(request: Request) {
                 cursor: searchParams.get("cursor") || undefined,
                 search: searchParams.get("search") || undefined,
                 facilityType: searchParams.get("facilityType") || undefined,
+                scope,
             });
             return NextResponse.json(result, { status: 200 });
         }
 
-        const facilities = await getFacilities();
+        const facilities = await getFacilities(scope);
         return NextResponse.json({ data: facilities }, { status: 200 });
     } catch (error: unknown) {
         return NextResponse.json(

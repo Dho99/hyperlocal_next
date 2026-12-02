@@ -248,7 +248,7 @@ export default function DestinationContextMapClient({
                                     {accommodation.distanceKm.toFixed(1)} km
                                 </p>
                                 <p className="text-[10px] text-muted-foreground m-0 mt-1">
-                                    Tersambung dengan {destination.name}
+                                    Dalam radius {destination.name}
                                 </p>
                                 <a
                                     href={`/penginapan/${accommodation.slug}`}

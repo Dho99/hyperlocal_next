@@ -1,12 +1,12 @@
 "use client";
 
-import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Star, BadgeCheck, Store, ArrowLeft, Flag, MapPin, Clock } from "lucide-react";
+import { Star, BadgeCheck, ArrowLeft, Flag, MapPin, Clock } from "lucide-react";
 import type { UmkmDetail } from "@/lib/services/umkm-service";
 import { ScrollReveal } from "./scroll-reveal";
 import { ReportDialog } from "@/components/report/report-dialog";
 import { BookmarkButton } from "@/components/destinations/bookmark-button";
+import { EntityImage } from "@/components/ui/entity-image";
 import {
     ImageLightbox,
     useImageLightbox,
@@ -30,7 +30,7 @@ function getTodayKey(): string {
     return days[new Date().getDay()];
 }
 
-function getUmkmOpeningStatus(openingHours: any): { isOpen: boolean; text: string } | null {
+function getUmkmOpeningStatus(openingHours: unknown): { isOpen: boolean; text: string } | null {
     if (!openingHours || typeof openingHours !== "object") return null;
 
     const today = getTodayKey();
@@ -78,9 +78,7 @@ export function HeroSection({ umkm }: HeroSectionProps) {
     const reviewCount = hasLocalRating ? umkm.reviews.length || umkm.reviewCount || 0 : umkm.externalReviewCount || 0;
     const ratingSourceLabel = hasLocalRating ? "Ulasan" : "Google";
 
-    const locationLabel = umkm.destination 
-        ? [umkm.destination.city, umkm.destination.province].filter(Boolean).join(", ") 
-        : umkm.address;
+    const locationLabel = umkm.address;
 
     const openingStatus = getUmkmOpeningStatus(umkm.openingHours);
 
@@ -88,19 +86,15 @@ export function HeroSection({ umkm }: HeroSectionProps) {
         <>
         <ScrollReveal>
             <div className="relative h-64 w-full overflow-hidden sm:h-80 md:h-[450px] rounded-xl shadow-md border border-stone-200/50 bg-stone-100 group">
-                {coverImage ? (
-                    <Image
-                        src={coverImage}
-                        alt={umkm.name}
-                        fill
-                        className="object-cover transition-transform duration-700 group-hover:scale-105"
-                        priority
-                    />
-                ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-stone-200">
-                        <Store className="h-16 w-16 text-stone-400" />
-                    </div>
-                )}
+                <EntityImage
+                    src={coverImage}
+                    type="umkm"
+                    categoryName={umkm.category?.name}
+                    alt={umkm.name}
+                    fill
+                    className="object-cover transition-transform duration-700 group-hover:scale-105"
+                    priority
+                />
                 {coverImage && (
                     <button
                         type="button"

@@ -8,6 +8,7 @@ import {
 } from "@/lib/pagination/cursorPagination";
 import { deleteReportsForTarget } from "@/lib/services/report-service";
 import { displayRatingMetrics } from "@/lib/utils/rating-display";
+import { makeUniqueSlug, slugifyName } from "@/lib/utils/slug";
 
 function serializeAccommodation(raw: unknown): Accommodation {
     const a = raw as Accommodation & {
@@ -137,12 +138,34 @@ export async function getAccommodationBySlug(slug: string) {
     return accommodation ? serializeAccommodation(accommodation) : null;
 }
 
+async function validateAccommodationFacilities(facilityIds?: string[]) {
+    if (!facilityIds || facilityIds.length === 0) return;
+    const count = await prisma.halalFacility.count({
+        where: { id: { in: facilityIds }, scope: "ACCOMMODATION" },
+    });
+    if (count !== new Set(facilityIds).size) {
+        throw new Error(
+            "Fasilitas yang dipilih bukan fasilitas penginapan yang valid",
+        );
+    }
+}
+
 export async function createAccommodation(values: AccommodationFormValues) {
     const { images, facilityIds, ...data } = values;
+    delete data.slug;
+    await validateAccommodationFacilities(facilityIds);
+    const existingSlugs = await prisma.accommodation.findMany({
+        select: { slug: true },
+    });
+    const slug = makeUniqueSlug(
+        slugifyName(data.name),
+        new Set(existingSlugs.map((item) => item.slug)),
+    );
 
     const accommodation = await prisma.accommodation.create({
         data: {
             ...data,
+            slug,
             description: data.description ?? undefined,
             images:
                 images.length > 0
@@ -173,6 +196,8 @@ export async function updateAccommodation(
     values: AccommodationFormValues,
 ) {
     const { images, facilityIds, ...data } = values;
+    delete data.slug;
+    await validateAccommodationFacilities(facilityIds);
 
     const accommodation = await prisma.$transaction(async (tx) => {
         if (images) {

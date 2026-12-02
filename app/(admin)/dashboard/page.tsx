@@ -1,5 +1,5 @@
-import Image from "next/image";
 import Link from "next/link";
+import { EntityImage } from "@/components/ui/entity-image";
 import {
     Activity,
     AlertCircle,
@@ -9,7 +9,6 @@ import {
     Download,
     Eye,
     Map,
-    MapPin,
     ShieldCheck,
     Star,
     TrendingUp,
@@ -509,19 +508,15 @@ export default async function DashboardPage() {
                                         className="flex items-center gap-2.5 rounded-lg border border-border p-2.5"
                                     >
                                         <div className="relative h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-muted">
-                                            {destination.imageUrl ? (
-                                                <Image
-                                                    src={destination.imageUrl}
-                                                    alt={destination.name}
-                                                    fill
-                                                    sizes="40px"
-                                                    className="object-cover"
-                                                />
-                                            ) : (
-                                                <div className="flex h-full w-full items-center justify-center">
-                                                    <MapPin className="h-5 w-5 text-primary" />
-                                                </div>
-                                            )}
+                                            <EntityImage
+                                                src={destination.imageUrl}
+                                                type="destination"
+                                                categoryName={destination.category}
+                                                alt={destination.name}
+                                                fill
+                                                sizes="40px"
+                                                className="object-cover"
+                                            />
                                         </div>
                                         <div className="min-w-0 flex-1">
                                             <p className="truncate text-sm font-semibold">
