@@ -39,7 +39,16 @@ function formatDate(date: Date) {
     }).format(date);
 }
 
-function statusBadge(status: "PENDING" | "APPROVED" | "REJECTED") {
+function statusBadge(
+    status: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED",
+) {
+    if (status === "DRAFT") {
+        return {
+            label: "Draft",
+            className: "bg-muted text-muted-foreground",
+        };
+    }
+
     if (status === "APPROVED") {
         return {
             label: "Terverifikasi",

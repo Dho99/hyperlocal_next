@@ -26,6 +26,7 @@ enum CertificationStatus {
 }
 
 enum ValidationStatus {
+  DRAFT
   PENDING
   APPROVED
   REJECTED

@@ -311,6 +311,7 @@ type UmkmCoverageRow = NonNullable<Destination["umkms"]>[number] & {
 async function getUmkmCoverageRows(): Promise<UmkmCoverageRow[]> {
     const rows = await prisma.umkm.findMany({
         where: {
+            validationStatus: { not: "DRAFT" },
             latitude: { not: null },
             longitude: { not: null },
         },
@@ -449,6 +450,9 @@ export async function getPaginatedDestinations(
             if (visibleIds) {
                 andConditions.push({ id: { in: visibleIds } });
             }
+            if (isPublic) {
+                andConditions.push({ status: { not: "DRAFT" } });
+            }
 
             if (params.minScore != null) {
                 andConditions.push({
@@ -518,7 +522,10 @@ export async function getNearbyDestinations(params: {
     if (visibleIds && visibleIds.length === 0) return [];
 
     const data = await prisma.destination.findMany({
-        where: visibleIds ? { id: { in: visibleIds } } : undefined,
+        where: {
+            status: { not: "DRAFT" },
+            ...(visibleIds ? { id: { in: visibleIds } } : {}),
+        },
         include: destinationIncludes,
         orderBy: getDestinationOrderBy("newest"),
     });
@@ -551,6 +558,10 @@ export async function getDestination(
 
     if (!data) return null;
 
+    if (scope === "public" && data.status === "DRAFT") {
+        return null;
+    }
+
     if (
         scope === "public" &&
         !isCoordinateVisible(data, await getCoverageIndex())
@@ -564,7 +575,11 @@ export async function getDestination(
     return destination;
 }
 
-export async function createDestination(values: DestinationFormValues) {
+export async function createDestination(
+    values: DestinationFormValues,
+    options?: { draft?: boolean },
+) {
+    const draft = options?.draft === true;
     const { facilities, images, ...data } = values;
     delete data.slug;
     await validateDestinationCategory(data.categoryId);
@@ -575,7 +590,9 @@ export async function createDestination(values: DestinationFormValues) {
         slugifyName(data.name),
         new Set(existingSlugs.map((item) => item.slug)),
     );
-    const isExifValidationEnabled = await getExifValidationEnabled();
+    const isExifValidationEnabled = draft
+        ? false
+        : await getExifValidationEnabled();
 
     const destination = await prisma.$transaction(async (tx) => {
         const facilityIds = facilities?.map((f) => f.facilityId) || [];
@@ -679,7 +696,7 @@ export async function createDestination(values: DestinationFormValues) {
                 ...data,
                 slug,
                 description: data.description ?? undefined,
-                status: "PENDING",
+                status: draft ? "DRAFT" : "PENDING",
                 halalScore,
                 images: {
                     create:
@@ -716,18 +733,22 @@ export async function createDestination(values: DestinationFormValues) {
             include: destinationIncludes,
         });
 
-        await tx.halalValidation.create({
-            data: {
-                destinationId: destination.id,
-                status: "PENDING",
-                ...(halalScore < 50 && { notes: TRIAGE_NOTE }),
-            },
-        });
+        if (!draft) {
+            await tx.halalValidation.create({
+                data: {
+                    destinationId: destination.id,
+                    status: "PENDING",
+                    ...(halalScore < 50 && { notes: TRIAGE_NOTE }),
+                },
+            });
+        }
 
         return destination;
     });
 
-    await calculateAndSaveAssessment(destination.id);
+    if (!draft) {
+        await calculateAndSaveAssessment(destination.id);
+    }
 
     return serializeDestination(destination);
 }
@@ -735,11 +756,15 @@ export async function createDestination(values: DestinationFormValues) {
 export async function updateDestination(
     id: string,
     values: DestinationFormValues,
+    options?: { draft?: boolean },
 ) {
+    const draft = options?.draft === true;
     const { facilities, images, ...data } = values;
     delete data.slug;
     await validateDestinationCategory(data.categoryId);
-    const isExifValidationEnabled = await getExifValidationEnabled();
+    const isExifValidationEnabled = draft
+        ? false
+        : await getExifValidationEnabled();
 
     const destination = await prisma.$transaction(async (tx) => {
         const facilityIds = facilities?.map((f) => f.facilityId) || [];
@@ -847,7 +872,7 @@ export async function updateDestination(
             data: {
                 ...data,
                 description: data.description ?? undefined,
-                status: "PENDING",
+                status: draft ? "DRAFT" : "PENDING",
                 halalScore,
                 destinationHalalFacilities: {
                     create:
@@ -885,23 +910,27 @@ export async function updateDestination(
             include: destinationIncludes,
         });
 
-        const existingValidation = await tx.halalValidation.findFirst({
-            where: { destinationId: id, status: "PENDING" },
-        });
-
-        if (!existingValidation) {
-            await tx.halalValidation.create({
-                data: {
-                    destinationId: id,
-                    status: "PENDING",
-                },
+        if (!draft) {
+            const existingValidation = await tx.halalValidation.findFirst({
+                where: { destinationId: id, status: "PENDING" },
             });
+
+            if (!existingValidation) {
+                await tx.halalValidation.create({
+                    data: {
+                        destinationId: id,
+                        status: "PENDING",
+                    },
+                });
+            }
         }
 
         return destination;
     });
 
-    await calculateAndSaveAssessment(id);
+    if (!draft) {
+        await calculateAndSaveAssessment(id);
+    }
 
     return serializeDestination(destination);
 }

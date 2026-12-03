@@ -117,6 +117,13 @@ export function UmkmList({ categories }: UmkmListProps) {
     }
 
     const getStatusBadge = (umkm: Umkm) => {
+        if (umkm.validationStatus === "DRAFT") {
+            return (
+                <Badge variant="outline" className="text-[10px]">
+                    Draft
+                </Badge>
+            );
+        }
         const cert = umkm.certifications?.[0];
         if (!cert) {
             if (umkm.validationStatus === "APPROVED") {

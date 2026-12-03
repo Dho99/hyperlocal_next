@@ -74,7 +74,7 @@ export interface Destination {
     latitude: number | null;
     longitude: number | null;
     maxReachabilityRadiusKm: number | null;
-    status: "PENDING" | "APPROVED" | "REJECTED";
+    status: "DRAFT" | "PENDING" | "APPROVED" | "REJECTED";
     rating: number | null;
     reviewCount: number | null;
     externalRating?: number | null;

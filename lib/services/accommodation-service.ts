@@ -150,7 +150,11 @@ async function validateAccommodationFacilities(facilityIds?: string[]) {
     }
 }
 
-export async function createAccommodation(values: AccommodationFormValues) {
+export async function createAccommodation(
+    values: AccommodationFormValues,
+    options?: { draft?: boolean },
+) {
+    const draft = options?.draft === true;
     const { images, facilityIds, ...data } = values;
     delete data.slug;
     await validateAccommodationFacilities(facilityIds);
@@ -166,6 +170,7 @@ export async function createAccommodation(values: AccommodationFormValues) {
         data: {
             ...data,
             slug,
+            validationStatus: draft ? "DRAFT" : "PENDING",
             description: data.description ?? undefined,
             images:
                 images.length > 0
@@ -194,7 +199,9 @@ export async function createAccommodation(values: AccommodationFormValues) {
 export async function updateAccommodation(
     id: string,
     values: AccommodationFormValues,
+    options?: { draft?: boolean },
 ) {
+    const draft = options?.draft === true;
     const { images, facilityIds, ...data } = values;
     delete data.slug;
     await validateAccommodationFacilities(facilityIds);
@@ -213,6 +220,7 @@ export async function updateAccommodation(
             where: { id },
             data: {
                 ...data,
+                validationStatus: draft ? "DRAFT" : "PENDING",
                 description: data.description ?? undefined,
                 images:
                     images.length > 0

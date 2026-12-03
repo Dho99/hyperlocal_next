@@ -4,7 +4,10 @@ import { useTransition, useEffect, useState, useCallback } from "react";
 import { useForm, FormProvider } from "react-hook-form";
 import type { Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { accommodationSchema } from "@/lib/validations/accommodation.schema";
+import {
+    accommodationDraftSchema,
+    accommodationSchema,
+} from "@/lib/validations/accommodation.schema";
 import type { Accommodation, AccommodationFormValues } from "@/types/accommodation";
 import { createAccommodation, updateAccommodation } from "@/lib/api/accommodation";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -24,6 +27,7 @@ import { toast } from "sonner";
 import { MapPicker } from "@/components/maps";
 import { TiptapEditor } from "@/components/editor/tiptap-editor";
 import { ImageDropzone } from "@/components/upload/image-dropzone";
+import { ManagerFacilityQuickAdd } from "@/components/facilities/manager-facility-quick-add";
 import { AxiosError } from "axios";
 import axios from "axios";
 import {
@@ -93,6 +97,47 @@ export function AccommodationForm({ initialData, redirectTo }: AccommodationForm
                 } else {
                     toast.error("Terjadi kesalahan saat menyimpan");
                 }
+            }
+        });
+    }
+
+    async function onSaveDraft() {
+        const parsed = accommodationDraftSchema.safeParse(form.getValues());
+        if (!parsed.success) {
+            toast.error(
+                parsed.error.issues[0]?.message ??
+                    "Lengkapi nama penginapan sebelum menyimpan draft.",
+            );
+            return;
+        }
+
+        startTransition(async () => {
+            try {
+                if (initialData) {
+                    await updateAccommodation(
+                        initialData.id,
+                        parsed.data as AccommodationFormValues,
+                        { draft: true },
+                    );
+                    toast.success("Draft penginapan disimpan");
+                    router.refresh();
+                } else {
+                    const saved = await createAccommodation(
+                        parsed.data as AccommodationFormValues,
+                        { draft: true },
+                    );
+                    toast.success("Draft penginapan disimpan");
+                    router.replace(
+                        `${redirectTo ?? "/accommodations"}/${saved.id}/edit`,
+                    );
+                }
+            } catch (err) {
+                toast.error(
+                    err instanceof AxiosError
+                        ? getApiErrorMessage(err.response?.data) ||
+                              "Gagal menyimpan draft"
+                        : "Gagal menyimpan draft",
+                );
             }
         });
     }
@@ -320,6 +365,21 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                         <CardDescription>Pilih fasilitas halal yang tersedia</CardDescription>
                     </CardHeader>
                     <CardContent>
+                        <div className="mb-3 flex justify-end">
+                            <ManagerFacilityQuickAdd
+                                scope="ACCOMMODATION"
+                                onCreated={(facility) => {
+                                    setMasterFacilities((current) => [
+                                        ...current,
+                                        facility,
+                                    ]);
+                                    form.setValue("facilityIds", [
+                                        ...selectedFacilityIds,
+                                        facility.id,
+                                    ]);
+                                }}
+                            />
+                        </div>
                         <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 sm:grid-cols-3">
                             {masterFacilities.map((facility) => (
                                 <label
@@ -393,6 +453,14 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                 <div className="flex justify-end gap-4">
                     <Button type="button" variant="outline" onClick={() => router.back()} disabled={isPending}>
                         Batal
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => void onSaveDraft()}
+                        disabled={isPending}
+                    >
+                        Simpan Draft
                     </Button>
                     <Button type="submit" disabled={isPending} className="bg-emerald-700 hover:bg-emerald-800 text-white">
                         {isPending && <Loader2 className="size-4 animate-spin mr-2" />}

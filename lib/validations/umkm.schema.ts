@@ -85,4 +85,8 @@ export const umkmSchema = z.object({
     certification: umkmCertificationSchema.optional().nullable(),
 });
 
+export const umkmDraftSchema = umkmSchema.partial().extend({
+    name: umkmSchema.shape.name,
+});
+
 export type UmkmFormValues = z.infer<typeof umkmSchema>;

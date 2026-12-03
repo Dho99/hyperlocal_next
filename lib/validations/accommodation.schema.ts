@@ -34,4 +34,8 @@ export const accommodationSchema = z.object({
     facilityIds: z.array(z.string().uuid()).optional().default([]),
 });
 
+export const accommodationDraftSchema = accommodationSchema.partial().extend({
+    name: accommodationSchema.shape.name,
+});
+
 export type AccommodationFormValues = z.infer<typeof accommodationSchema>;

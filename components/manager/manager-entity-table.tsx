@@ -1,10 +1,12 @@
 "use client";
 
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import {
     Table,
     TableBody,
@@ -20,6 +22,15 @@ import {
     ManagerFeedbackDialog,
     type FeedbackEntityType,
 } from "@/components/manager/feedback-dialog";
+
+const STATUS_OPTIONS = [
+    { value: "ALL", label: "Semua Status" },
+    { value: "DRAFT", label: "Draft" },
+    { value: "PENDING", label: "Pending" },
+    { value: "APPROVED", label: "Tervalidasi" },
+    { value: "REJECTED", label: "Ditolak" },
+    { value: "REVISION", label: "Perlu Revisi" },
+];
 
 export interface ManagerEntityRow {
     id: string;
@@ -47,10 +58,34 @@ export function ManagerEntityTable({
     emptyMessage: string;
 }) {
     const router = useRouter();
-    const bulk = useBulkSelection(rows);
+    const [statusFilter, setStatusFilter] = useState("ALL");
+    const filteredRows = useMemo(
+        () =>
+            statusFilter === "ALL"
+                ? rows
+                : rows.filter((row) => row.status === statusFilter),
+        [rows, statusFilter],
+    );
+    const draftCount = rows.filter((row) => row.status === "DRAFT").length;
+    const bulk = useBulkSelection(filteredRows);
 
     return (
         <div>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-muted-foreground">
+                    {filteredRows.length} {entityLabel}
+                    {draftCount > 0 ? ` · ${draftCount} draft` : ""}
+                </p>
+                <Combobox
+                    value={statusFilter}
+                    onValueChange={setStatusFilter}
+                    options={STATUS_OPTIONS}
+                    placeholder="Semua Status"
+                    searchPlaceholder="Cari status..."
+                    ariaLabel={`Filter status ${entityLabel}`}
+                    className="h-9 sm:w-[180px]"
+                />
+            </div>
             <BulkDeleteBar
                 entity={entity}
                 entityLabel={entityLabel}
@@ -88,7 +123,7 @@ export function ManagerEntityTable({
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {rows.length === 0 ? (
+                        {filteredRows.length === 0 ? (
                             <TableRow>
                                 <TableCell
                                     colSpan={9}
@@ -98,7 +133,7 @@ export function ManagerEntityTable({
                                 </TableCell>
                             </TableRow>
                         ) : (
-                            rows.map((row) => (
+                            filteredRows.map((row) => (
                                 <TableRow key={row.id}>
                                     <TableCell>
                                         <Checkbox
@@ -149,6 +184,23 @@ export function ManagerEntityTable({
                                     </TableCell>
                                     <TableCell className="text-right">
                                         <div className="flex justify-end gap-2">
+                                            <Button
+                                                asChild
+                                                size="sm"
+                                                variant="outline"
+                                            >
+                                                <Link
+                                                    href={
+                                                        entity === "destination"
+                                                            ? `/kelola/destinasi/${row.id}/edit`
+                                                            : entity === "umkm"
+                                                              ? `/kelola/umkm/${row.id}/edit`
+                                                              : `/kelola/penginapan/${row.id}/edit`
+                                                    }
+                                                >
+                                                    Edit
+                                                </Link>
+                                            </Button>
                                             <ManagerFeedbackDialog
                                                 entityType={entity}
                                                 entityId={row.id}

@@ -17,6 +17,15 @@ import { Combobox } from "@/components/ui/combobox";
 
 const STATUS_OPTIONS = [
     {
+        value: "PENDING",
+        label: "Batalkan Validasi",
+        description: "Kembalikan UMKM ke status menunggu validasi",
+        icon: RefreshCw,
+        activeClass: "border-amber-300 bg-amber-50",
+        activeText: "text-amber-800",
+        iconClass: "text-amber-600",
+    },
+    {
         value: "APPROVED",
         label: "Tervalidasi",
         description: "UMKM memenuhi persyaratan",
@@ -117,7 +126,7 @@ export function UmkmValidationForm({
 
     const [submitting, setSubmitting] = useState(false);
 
-    const validStatuses = ["APPROVED", "REJECTED", "REVISION"];
+    const validStatuses = ["PENDING", "APPROVED", "REJECTED", "REVISION"];
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();

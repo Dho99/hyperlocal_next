@@ -45,4 +45,16 @@ export const destinationSchema = z.object({
         .default([]),
 });
 
+export const destinationDraftSchema = destinationSchema.partial({
+    address: true,
+    city: true,
+    province: true,
+    description: true,
+    latitude: true,
+    longitude: true,
+    maxReachabilityRadiusKm: true,
+    images: true,
+    facilities: true,
+});
+
 export type DestinationFormValues = z.infer<typeof destinationSchema>;

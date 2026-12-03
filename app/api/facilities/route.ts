@@ -1,11 +1,10 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
 import {
     getFacilities,
     getPaginatedFacilities,
     createFacility,
 } from "@/lib/services/facility-service";
-import { headers } from "next/headers";
+import { requireManager } from "@/lib/auth-guard";
 import { facilitySchema } from "@/lib/validations/facility.schema";
 import { ZodError } from "zod";
 import { getErrorMessage } from "@/lib/api-error";
@@ -54,11 +53,8 @@ export async function GET(request: Request) {
 
 export async function POST(req: Request) {
     try {
-        const session = await auth.api.getSession({
-            headers: await headers(),
-        });
-
-        if (!session || session.user.role !== "admin") {
+        const session = await requireManager();
+        if (!session) {
             return NextResponse.json(
                 { error: "Unauthorized" },
                 { status: 401 },
@@ -67,9 +63,28 @@ export async function POST(req: Request) {
 
         const body = await req.json();
         const validatedData = facilitySchema.parse(body);
-        const facility = await createFacility(
-            validatedData as Parameters<typeof createFacility>[0],
-        );
+        const managerScope =
+            session.user.role === "admin"
+                ? validatedData.scope
+                : session.user.managerType === "DESTINATION"
+                  ? "DESTINATION"
+                  : session.user.managerType === "UMKM"
+                    ? "UMKM"
+                    : session.user.managerType === "ACCOMMODATION"
+                      ? "ACCOMMODATION"
+                      : null;
+
+        if (!managerScope) {
+            return NextResponse.json(
+                { error: "Forbidden" },
+                { status: 403 },
+            );
+        }
+
+        const facility = await createFacility({
+            ...validatedData,
+            scope: managerScope,
+        } as Parameters<typeof createFacility>[0]);
         return NextResponse.json({ data: facility }, { status: 201 });
     } catch (error: unknown) {
         if (error instanceof ZodError) {

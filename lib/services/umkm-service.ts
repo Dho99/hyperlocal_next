@@ -161,6 +161,10 @@ export async function getPaginatedUmkms(
                 andConditions.push({ OR: scopeOr });
             }
 
+            if (params.scope === "public") {
+                andConditions.push({ validationStatus: { not: "DRAFT" } });
+            }
+
             if (params.search) {
                 andConditions.push({
                     OR: [
@@ -252,6 +256,7 @@ export async function getUmkms(scope?: "admin" | "public") {
     const umkms = await prisma.umkm.findMany({
         where: {
             ...(scope === "public" && {
+                validationStatus: { not: "DRAFT" },
                 OR: [
                     { coverageAreaId: null },
                     { coverageArea: { isActive: true } },
@@ -279,6 +284,7 @@ export async function getUmkm(id: string, scope?: "admin" | "public") {
         where: {
             id,
             ...(scope === "public" && {
+                validationStatus: { not: "DRAFT" },
                 OR: [
                     { coverageAreaId: null },
                     { coverageArea: { isActive: true } },
@@ -307,7 +313,11 @@ export async function getUmkm(id: string, scope?: "admin" | "public") {
     return umkm ? serializeUmkm(umkm) : null;
 }
 
-export async function createUmkm(values: UmkmFormValues) {
+export async function createUmkm(
+    values: UmkmFormValues,
+    options?: { draft?: boolean },
+) {
+    const draft = options?.draft === true;
     const { images, certification, facilityIds, ...data } = values;
     delete data.slug;
     await validateUmkmCategory(data.categoryId);
@@ -338,6 +348,7 @@ export async function createUmkm(values: UmkmFormValues) {
         data: {
             ...data,
             slug,
+            validationStatus: draft ? "DRAFT" : "PENDING",
             images: images
                 ? {
                       create: images.map((img, idx) => ({
@@ -383,7 +394,12 @@ export async function createUmkm(values: UmkmFormValues) {
     return serializeUmkm(umkm);
 }
 
-export async function updateUmkm(id: string, values: UmkmFormValues) {
+export async function updateUmkm(
+    id: string,
+    values: UmkmFormValues,
+    options?: { draft?: boolean },
+) {
+    const draft = options?.draft === true;
     const { images, certification, facilityIds, ...data } = values;
     delete data.slug;
     await validateUmkmCategory(data.categoryId);
@@ -437,6 +453,7 @@ export async function updateUmkm(id: string, values: UmkmFormValues) {
             where: { id },
             data: {
                 ...data,
+                validationStatus: draft ? "DRAFT" : "PENDING",
                 images: images
                     ? {
                           create: images.map((img, idx) => ({
@@ -498,6 +515,7 @@ export async function getUmkmDetail(idOrSlug: string, scope?: "admin" | "public"
         where: {
             ...(isUuid ? { id: idOrSlug } : { slug: idOrSlug }),
             ...(scope === "public" && {
+                validationStatus: { not: "DRAFT" },
                 OR: [
                     { coverageAreaId: null },
                     { coverageArea: { isActive: true } },

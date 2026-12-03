@@ -4,7 +4,11 @@ import { useState, useTransition, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import type { Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { umkmSchema, type UmkmFormValues } from "@/lib/validations/umkm.schema";
+import {
+    umkmDraftSchema,
+    umkmSchema,
+    type UmkmFormValues,
+} from "@/lib/validations/umkm.schema";
 import type { Umkm } from "@/types/umkm";
 import type { Category } from "@/types/category";
 import { createUmkm, updateUmkm } from "@/lib/api/umkm";
@@ -26,6 +30,7 @@ import { toast } from "sonner";
 import { MapPicker } from "@/components/maps";
 import { DEFAULT_CENTER } from "@/lib/maps/geo-utils";
 import { ImageDropzone } from "@/components/upload/image-dropzone";
+import { ManagerFacilityQuickAdd } from "@/components/facilities/manager-facility-quick-add";
 import { DocumentDropzone } from "@/components/upload/document-dropzone";
 import { isPdfDocumentUrl } from "@/lib/utils/pdf-document";
 import { getFacilities } from "@/lib/api/facility";
@@ -165,6 +170,42 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                 router.push(redirectTo ?? "/umkms");
                 router.refresh();
             } catch (err: unknown) {
+                toast.error(getApiErrorMessage(err));
+            }
+        });
+    }
+
+    async function onSaveDraft() {
+        const parsed = umkmDraftSchema.safeParse(form.getValues());
+        if (!parsed.success) {
+            toast.error(
+                parsed.error.issues[0]?.message ??
+                    "Lengkapi nama UMKM sebelum menyimpan draft.",
+            );
+            return;
+        }
+
+        startTransition(async () => {
+            try {
+                if (initialData) {
+                    await updateUmkm(
+                        initialData.id,
+                        parsed.data as UmkmFormValues,
+                        { draft: true },
+                    );
+                    toast.success("Draft UMKM disimpan");
+                    router.refresh();
+                } else {
+                    const saved = await createUmkm(
+                        parsed.data as UmkmFormValues,
+                        { draft: true },
+                    );
+                    toast.success("Draft UMKM disimpan");
+                    router.replace(
+                        `${redirectTo ?? "/umkms"}/${saved.id}/edit`,
+                    );
+                }
+            } catch (err) {
                 toast.error(getApiErrorMessage(err));
             }
         });
@@ -619,6 +660,21 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                             </CardDescription>
                         </CardHeader>
                         <CardContent>
+                            <div className="mb-3 flex justify-end">
+                                <ManagerFacilityQuickAdd
+                                    scope="UMKM"
+                                    onCreated={(facility) => {
+                                        setMasterFacilities((current) => [
+                                            ...current,
+                                            facility,
+                                        ]);
+                                        form.setValue("facilityIds", [
+                                            ...selectedFacilityIds,
+                                            facility.id,
+                                        ]);
+                                    }}
+                                />
+                            </div>
                             <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 sm:grid-cols-3">
                                 {masterFacilities.map((facility) => (
                                     <label
@@ -814,6 +870,15 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                             )}
                             {initialData ? "Simpan Perubahan" : "Simpan UMKM"}
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="outline"
+                            className="w-full"
+                            onClick={() => void onSaveDraft()}
+                            disabled={isPending}
+                        >
+                            Simpan Draft
                         </Button>
                         <Button
                             type="button"

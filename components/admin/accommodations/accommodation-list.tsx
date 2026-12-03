@@ -44,12 +44,14 @@ import type { Accommodation } from "@/types/accommodation";
 
 const STATUS_FILTER_OPTIONS = [
     { value: "", label: "Semua Status" },
+    { value: "DRAFT", label: "Draft" },
     { value: "PENDING", label: "Pending" },
     { value: "APPROVED", label: "Disetujui" },
     { value: "REJECTED", label: "Ditolak" },
 ];
 
 const statusBadge: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "success" | "outline" }> = {
+    DRAFT: { label: "Draft", variant: "outline" },
     PENDING: { label: "Pending", variant: "secondary" },
     APPROVED: { label: "Disetujui", variant: "success" },
     REJECTED: { label: "Ditolak", variant: "destructive" },

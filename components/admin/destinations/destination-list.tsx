@@ -52,6 +52,7 @@ interface DestinationListProps {
 
 const STATUS_FILTER_OPTIONS = [
     { value: "all", label: "Semua Status" },
+    { value: "DRAFT", label: "Draft" },
     { value: "APPROVED", label: "Terverifikasi" },
     { value: "PENDING", label: "Pending" },
     { value: "REJECTED", label: "Ditolak" },
@@ -265,6 +266,14 @@ export function DestinationList({
                                         <AceshScoreCell destinationId={destination.id} />
                                     </TableCell>
                                     <TableCell>
+                                        {destination.status === "DRAFT" && (
+                                            <Badge
+                                                variant="outline"
+                                                className="text-[10px] font-bold"
+                                            >
+                                                Draft
+                                            </Badge>
+                                        )}
                                         {destination.status === "APPROVED" && (
                                             <Badge
                                                 variant="success"

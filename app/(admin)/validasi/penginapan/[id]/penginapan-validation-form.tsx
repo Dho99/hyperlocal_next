@@ -7,6 +7,15 @@ import { Loader2, CheckCircle2, XCircle, RefreshCw } from "lucide-react";
 
 const STATUS_OPTIONS = [
     {
+        value: "PENDING",
+        label: "Batalkan Validasi",
+        description: "Kembalikan penginapan ke status menunggu validasi",
+        icon: RefreshCw,
+        activeClass: "border-amber-300 bg-amber-50",
+        activeText: "text-amber-800",
+        iconClass: "text-amber-600",
+    },
+    {
         value: "APPROVED",
         label: "Tervalidasi",
         description: "Penginapan memenuhi persyaratan",
@@ -53,7 +62,7 @@ export function PenginapanValidationForm({
     const [notes, setNotes] = useState(currentNotes ?? "");
     const [submitting, setSubmitting] = useState(false);
 
-    const validStatuses = ["APPROVED", "REJECTED", "REVISION"];
+    const validStatuses = ["PENDING", "APPROVED", "REJECTED", "REVISION"];
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();

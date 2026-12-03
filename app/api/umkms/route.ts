@@ -6,7 +6,7 @@ import {
     createUmkm,
     getPaginatedUmkms,
 } from "@/lib/services/umkm-service";
-import { umkmSchema } from "@/lib/validations/umkm.schema";
+import { umkmDraftSchema, umkmSchema } from "@/lib/validations/umkm.schema";
 import { prisma } from "@/lib/prisma";
 import { getErrorMessage } from "@/lib/api-error";
 
@@ -101,8 +101,10 @@ export async function POST(request: Request) {
             );
         }
 
+        const draft =
+            new URL(request.url).searchParams.get("draft") === "true";
         const body = await request.json();
-        const validated = umkmSchema.safeParse(body);
+        const validated = (draft ? umkmDraftSchema : umkmSchema).safeParse(body);
 
         if (!validated.success) {
             return NextResponse.json(
@@ -126,13 +128,16 @@ export async function POST(request: Request) {
             }
         }
 
-        const umkm = await createUmkm(validated.data);
+        const umkm = await createUmkm(
+            validated.data as Parameters<typeof createUmkm>[0],
+            { draft },
+        );
         if (isUmkmManager) {
             await prisma.umkm.update({
                 where: { id: umkm.id },
                 data: {
                     managerId: session.user.id,
-                    validationStatus: "PENDING",
+                    validationStatus: draft ? "DRAFT" : "PENDING",
                 },
             });
         }

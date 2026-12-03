@@ -5,7 +5,11 @@ export type { UmkmFormValues };
 export { umkmSchema };
 
 export type CertificationStatus = "PENDING" | "VALID" | "EXPIRED" | "REVOKED";
-export type ValidationStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type ValidationStatus =
+    | "DRAFT"
+    | "PENDING"
+    | "APPROVED"
+    | "REJECTED";
 
 export interface UmkmImage {
     id: string;

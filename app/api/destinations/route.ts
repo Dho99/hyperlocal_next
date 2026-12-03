@@ -7,7 +7,10 @@ import {
     createDestination,
     type DestinationSort,
 } from "@/lib/services/destination-service";
-import { destinationSchema } from "@/lib/validations/destination.schema";
+import {
+    destinationDraftSchema,
+    destinationSchema,
+} from "@/lib/validations/destination.schema";
 import { getErrorMessage } from "@/lib/api-error";
 import { PhotoValidationError } from "@/lib/services/photo-validation-service";
 
@@ -100,8 +103,11 @@ export async function POST(request: Request) {
             );
         }
 
+        const draft =
+            new URL(request.url).searchParams.get("draft") === "true";
         const body = await request.json();
-        const validated = destinationSchema.safeParse(body);
+        const validated = (draft ? destinationDraftSchema : destinationSchema)
+            .safeParse(body);
 
         if (!validated.success) {
             return NextResponse.json(
@@ -125,13 +131,16 @@ export async function POST(request: Request) {
             }
         }
 
-        const destination = await createDestination(validated.data);
+        const destination = await createDestination(
+            validated.data as Parameters<typeof createDestination>[0],
+            { draft },
+        );
         if (isDestinationManager) {
             await prisma.destination.update({
                 where: { id: destination.id },
                 data: {
                     managerId: session.user.id,
-                    status: "PENDING",
+                    status: draft ? "DRAFT" : "PENDING",
                 },
             });
         }

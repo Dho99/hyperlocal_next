@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getErrorMessage } from "@/lib/api-error";
 import { requireManager } from "@/lib/auth-guard";
 
-const VALID_STATUSES = ["APPROVED", "REJECTED", "REVISION"];
+const VALID_STATUSES = ["PENDING", "APPROVED", "REJECTED", "REVISION"];
 
 export async function PATCH(
     request: Request,
@@ -47,7 +47,8 @@ export async function PATCH(
             return NextResponse.json(
                 {
                     success: false,
-                    message: "Status harus salah satu dari: APPROVED, REJECTED, REVISION",
+                    message:
+                        "Status harus salah satu dari: PENDING, APPROVED, REJECTED, REVISION",
                 },
                 { status: 400 },
             );

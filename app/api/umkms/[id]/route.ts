@@ -2,8 +2,16 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
+import {
+    canManageOwnedEntity,
+    requireManager,
+} from "@/lib/auth-guard";
 import { getUmkm, updateUmkm, deleteUmkm } from "@/lib/services/umkm-service";
-import { UmkmFormValues, umkmSchema } from "@/lib/validations/umkm.schema";
+import {
+    UmkmFormValues,
+    umkmDraftSchema,
+    umkmSchema,
+} from "@/lib/validations/umkm.schema";
 import { getErrorMessage } from "@/lib/api-error";
 
 export async function GET(
@@ -34,9 +42,7 @@ export async function PATCH(
 ) {
     try {
         const { id } = await params;
-        const session = await auth.api.getSession({
-            headers: await headers(),
-        });
+        const session = await requireManager();
 
         if (!session) {
             return NextResponse.json(
@@ -53,16 +59,29 @@ export async function PATCH(
             );
         }
 
-        // Authorization: Admin only
-        if (session.user.role !== "admin") {
+        const existingOwner = await prisma.umkm.findUnique({
+            where: { id },
+            select: { managerId: true },
+        });
+        if (
+            !existingOwner ||
+            !canManageOwnedEntity(
+                session,
+                "UMKM",
+                existingOwner.managerId,
+            )
+        ) {
             return NextResponse.json(
-                { error: "Unauthorized" },
-                { status: 401 },
+                { error: "Forbidden" },
+                { status: 403 },
             );
         }
 
+        const draft =
+            new URL(request.url).searchParams.get("draft") === "true";
         const body = await request.json();
-        const validated = umkmSchema.partial().safeParse(body);
+        const validated = (draft ? umkmDraftSchema : umkmSchema.partial())
+            .safeParse(body);
 
         if (!validated.success) {
             return NextResponse.json(
@@ -86,7 +105,11 @@ export async function PATCH(
             }
         }
 
-        const updated = await updateUmkm(id, validated.data as UmkmFormValues);
+        const updated = await updateUmkm(
+            id,
+            validated.data as UmkmFormValues,
+            { draft },
+        );
         return NextResponse.json({ data: updated }, { status: 200 });
     } catch (error: unknown) {
         if (

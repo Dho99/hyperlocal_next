@@ -19,13 +19,24 @@ export async function getDestination(id: string) {
   return response.data.data;
 }
 
-export async function createDestination(payload: DestinationFormValues) {
-  const response = await api.post("/destinations", payload);
+export async function createDestination(
+  payload: DestinationFormValues,
+  options?: { draft?: boolean },
+) {
+  const response = await api.post("/destinations", payload, {
+    params: options?.draft ? { draft: true } : undefined,
+  });
   return response.data.data;
 }
 
-export async function updateDestination(id: string, payload: DestinationFormValues) {
-  const response = await api.patch(`/destinations/${id}`, payload);
+export async function updateDestination(
+  id: string,
+  payload: DestinationFormValues,
+  options?: { draft?: boolean },
+) {
+  const response = await api.patch(`/destinations/${id}`, payload, {
+    params: options?.draft ? { draft: true } : undefined,
+  });
   return response.data.data;
 }
 

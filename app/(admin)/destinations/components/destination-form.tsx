@@ -4,7 +4,10 @@ import { useTransition, useEffect, useState } from "react";
 import { useForm, FormProvider } from "react-hook-form";
 import type { Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { destinationSchema } from "@/lib/validations/destination.schema";
+import {
+    destinationDraftSchema,
+    destinationSchema,
+} from "@/lib/validations/destination.schema";
 import type {
     Destination,
     Category,
@@ -48,6 +51,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import Image from "next/image";
 import { FacilityArrayList } from "./facility-array-list";
+import { ManagerFacilityQuickAdd } from "@/components/facilities/manager-facility-quick-add";
 import { ReadinessScoreDisplay } from "@/components/admin/validations/readiness-score-display";
 import type { WeightBreakdownItem } from "@/components/admin/validations/readiness-score-display";
 import { FACILITY_LABELS } from "@/lib/config/halal-readiness";
@@ -206,6 +210,47 @@ export function DestinationForm({
                     );
                     console.log(err.response?.data);
                 }
+            }
+        });
+    }
+
+    async function onSaveDraft() {
+        const parsed = destinationDraftSchema.safeParse(form.getValues());
+        if (!parsed.success) {
+            toast.error(
+                parsed.error.issues[0]?.message ??
+                    "Lengkapi nama dan kategori sebelum menyimpan draft.",
+            );
+            return;
+        }
+
+        startTransition(async () => {
+            try {
+                if (initialData) {
+                    await updateDestination(
+                        initialData.id,
+                        parsed.data as DestinationFormValues,
+                        { draft: true },
+                    );
+                    toast.success("Draft destinasi disimpan");
+                    router.refresh();
+                } else {
+                    const saved = await createDestination(
+                        parsed.data as DestinationFormValues,
+                        { draft: true },
+                    );
+                    toast.success("Draft destinasi disimpan");
+                    router.replace(
+                        `${redirectTo ?? "/destinations"}/${saved.id}/edit`,
+                    );
+                }
+            } catch (err) {
+                toast.error(
+                    err instanceof AxiosError
+                        ? getApiErrorMessage(err.response?.data) ||
+                              "Gagal menyimpan draft"
+                        : "Gagal menyimpan draft",
+                );
             }
         });
     }
@@ -583,6 +628,17 @@ export function DestinationForm({
                                 </CardDescription>
                             </CardHeader>
                             <CardContent className="space-y-4">
+                                <div className="flex justify-end">
+                                    <ManagerFacilityQuickAdd
+                                        scope="DESTINATION"
+                                        onCreated={(facility) => {
+                                            setMasterFacilities((current) => [
+                                                ...current,
+                                                facility,
+                                            ]);
+                                        }}
+                                    />
+                                </div>
                                 <FacilityArrayList
                                     masterFacilities={masterFacilities}
                                 />
@@ -660,6 +716,15 @@ export function DestinationForm({
                                 {initialData
                                     ? "Simpan Perubahan"
                                     : "Simpan Destinasi"}
+                            </Button>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="w-full"
+                                onClick={() => void onSaveDraft()}
+                                disabled={isPending}
+                            >
+                                Simpan Draft
                             </Button>
                             <Button
                                 type="button"
