@@ -8,8 +8,6 @@ import { umkmSchema, type UmkmFormValues } from "@/lib/validations/umkm.schema";
 import type { Umkm } from "@/types/umkm";
 import type { Category } from "@/types/category";
 import { createUmkm, updateUmkm } from "@/lib/api/umkm";
-import { getDestinations } from "@/lib/api/destination";
-import type { Destination } from "@/types/destination";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +31,7 @@ import { isPdfDocumentUrl } from "@/lib/utils/pdf-document";
 import { getFacilities } from "@/lib/api/facility";
 import type { Facility } from "@/types/fasilitas";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 
 interface CoverageAreaOption {
     id: string;
@@ -64,7 +63,6 @@ const CERTIFICATION_STATUS_OPTIONS = [
 
 export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps) {
     const [isPending, startTransition] = useTransition();
-    const [destinations, setDestinations] = useState<Destination[]>([]);
     const [coverageAreas, setCoverageAreas] = useState<CoverageAreaOption[]>([]);
     const [masterFacilities, setMasterFacilities] = useState<Facility[]>([]);
     const router = useRouter();
@@ -77,21 +75,21 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
         ) as unknown as Resolver<UmkmFormValues>,
         defaultValues: {
             name: initialData?.name || "",
-            slug: initialData?.slug || "",
             owner: initialData?.owner || "",
             coverageAreaId: initialData?.coverageAreaId || null,
-            destinationId: initialData?.destinationId || null,
             categoryId: initialData?.categoryId || null,
             description: initialData?.description || "",
             address: initialData?.address || "",
             phone: initialData?.phone || "",
             estimatedCost: initialData?.estimatedCost ? Number(initialData.estimatedCost) : null,
-            latitude: initialData?.latitude
-                ? Number(initialData.latitude)
-                : null,
-            longitude: initialData?.longitude
-                ? Number(initialData.longitude)
-                : null,
+            latitude:
+                initialData?.latitude != null
+                    ? Number(initialData.latitude)
+                    : null,
+            longitude:
+                initialData?.longitude != null
+                    ? Number(initialData.longitude)
+                    : null,
             images:
                 initialData?.images?.map((img) => ({
                     imageUrl: img.imageUrl,
@@ -114,18 +112,6 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
     });
 
     useEffect(() => {
-        async function fetchDestinations() {
-            try {
-                const data = await getDestinations();
-                setDestinations(data);
-            } catch (err) {
-                console.error("Failed to fetch destinations", err);
-            }
-        }
-        fetchDestinations();
-    }, []);
-
-    useEffect(() => {
         async function fetchCoverageAreas() {
             try {
                 const res = await fetch("/api/admin/coverage-areas");
@@ -139,7 +125,7 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
     }, []);
 
     useEffect(() => {
-        getFacilities()
+        getFacilities("UMKM")
             .then(setMasterFacilities)
             .catch(() => toast.error("Gagal memuat data fasilitas"));
     }, []);
@@ -184,22 +170,20 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
         });
     }
 
-    const handleNameChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        const name = e.target.value;
-        form.setValue("name", name);
-        if (!initialData) {
-            const slug = name
-                .toLowerCase()
-                .replace(/ /g, "-")
-                .replace(/[^\w-]+/g, "");
-            form.setValue("slug", slug);
-        }
-    };
-
     const hasCertification = form.watch("certification.hasCertification");
     const certificationDocumentUrl = form.watch("certification.documentUrl");
     const selectedFacilityIds = form.watch("facilityIds") || [];
-
+    const categoryOptions = categories.map((category) => ({
+        value: category.id,
+        label: category.name,
+    }));
+    const coverageAreaOptions = [
+        { value: "", label: "Tidak ada (default)" },
+        ...coverageAreas.map((area) => ({
+            value: area.id,
+            label: `${area.name} (${area.level})`,
+        })),
+    ];
     // const onError = (errors: any) => {
     //     console.log("Validation errors:", errors);
     //     toast.error("Periksa kembali input form");
@@ -233,7 +217,6 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                                             placeholder="Contoh: Warung Halal Mak Nyak"
                                             className="pl-9"
                                             {...form.register("name")}
-                                            onChange={handleNameChange}
                                         />
                                     </div>
                                     {form.formState.errors.name && (
@@ -269,18 +252,17 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                                     <Label htmlFor="categoryId">
                                         Kategori UMKM
                                     </Label>
-                                    <select
+                                    <Combobox
                                         id="categoryId"
-                                        className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                        {...form.register("categoryId")}
-                                    >
-                                        <option value="">Pilih Kategori</option>
-                                        {categories.map((c) => (
-                                            <option key={c.id} value={c.id}>
-                                                {c.name}
-                                            </option>
-                                        ))}
-                                    </select>
+                                        value={form.watch("categoryId") ?? ""}
+                                        onValueChange={(value) =>
+                                            form.setValue("categoryId", value)
+                                        }
+                                        options={categoryOptions}
+                                        placeholder="Pilih Kategori"
+                                        searchPlaceholder="Cari kategori..."
+                                        ariaLabel="Kategori UMKM"
+                                    />
                                     {form.formState.errors.categoryId && (
                                         <p className="text-xs text-destructive">
                                             {
@@ -291,40 +273,31 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                                     )}
                                 </div>
                                 <div className="space-y-2">
-                                    <Label htmlFor="coverageAreaId">Coverage Area</Label>
-                                    <select
+                                    <Label htmlFor="coverageAreaId">
+                                        Wilayah Cakupan
+                                    </Label>
+                                    <Combobox
                                         id="coverageAreaId"
-                                        className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
                                         value={form.watch("coverageAreaId") ?? ""}
-                                        onChange={(e) => form.setValue("coverageAreaId", e.target.value || null)}
-                                    >
-                                        <option value="">Tidak ada (default)</option>
-                                        {coverageAreas.map((a) => (
-                                            <option key={a.id} value={a.id}>
-                                                {a.name} ({a.level})
-                                            </option>
-                                        ))}
-                                    </select>
+                                        onValueChange={(value) =>
+                                            form.setValue(
+                                                "coverageAreaId",
+                                                value || null,
+                                            )
+                                        }
+                                        options={coverageAreaOptions}
+                                        placeholder="Tidak ada (default)"
+                                        searchPlaceholder="Cari area..."
+                                        ariaLabel="Wilayah cakupan UMKM"
+                                    />
                                     <p className="text-[10px] text-muted-foreground">
-                                        Hanya visible secara publik jika area aktif.
+                                        Filter visibilitas publik. Bukan
+                                        penghubung ke destinasi.
                                     </p>
                                 </div>
                             </div>
 
                             <div className="grid gap-4 md:grid-cols-2">
-                                <div className="space-y-2">
-                                    <Label htmlFor="slug">Slug URL</Label>
-                                    <Input
-                                        id="slug"
-                                        placeholder="warung-halal-mak-nyak"
-                                        {...form.register("slug")}
-                                    />
-                                    {form.formState.errors.slug && (
-                                        <p className="text-xs text-destructive">
-                                            {form.formState.errors.slug.message}
-                                        </p>
-                                    )}
-                                </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="phone">Nomor Telepon</Label>
                                     <div className="relative">
@@ -340,6 +313,33 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                                         <p className="text-xs text-destructive">
                                             {
                                                 form.formState.errors.phone
+                                                    .message
+                                            }
+                                        </p>
+                                    )}
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="address">
+                                        Alamat Lengkap
+                                    </Label>
+                                    <div className="relative">
+                                        <MapPin className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
+                                        <textarea
+                                            id="address"
+                                            rows={2}
+                                            className="flex min-h-[60px] w-full rounded-md border border-input bg-background pl-9 pr-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                            placeholder="Jl. Raya Utama No. 123..."
+                                            {...form.register("address")}
+                                        />
+                                    </div>
+                                    <p className="text-[10px] text-muted-foreground">
+                                        Hanya untuk tampilan. Coverage destinasi
+                                        dihitung dari koordinat.
+                                    </p>
+                                    {form.formState.errors.address && (
+                                        <p className="text-xs text-destructive">
+                                            {
+                                                form.formState.errors.address
                                                     .message
                                             }
                                         </p>
@@ -508,24 +508,28 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                                         <Label htmlFor="certificationStatus">
                                             Status Keberlakuan
                                         </Label>
-                                        <select
+                                        <Combobox
                                             id="certificationStatus"
-                                            className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                            {...form.register(
-                                                "certification.status",
-                                            )}
-                                        >
-                                            {CERTIFICATION_STATUS_OPTIONS.map(
-                                                (option) => (
-                                                    <option
-                                                        key={option.value}
-                                                        value={option.value}
-                                                    >
-                                                        {option.label}
-                                                    </option>
-                                                ),
-                                            )}
-                                        </select>
+                                            value={
+                                                form.watch(
+                                                    "certification.status",
+                                                ) ??
+                                                CERTIFICATION_STATUS_OPTIONS[0]
+                                                    .value
+                                            }
+                                            onValueChange={(value) =>
+                                                form.setValue(
+                                                    "certification.status",
+                                                    value as (typeof CERTIFICATION_STATUS_OPTIONS)[number]["value"],
+                                                )
+                                            }
+                                            options={[
+                                                ...CERTIFICATION_STATUS_OPTIONS,
+                                            ]}
+                                            placeholder="Pilih status"
+                                            searchPlaceholder="Cari status..."
+                                            ariaLabel="Status keberlakuan sertifikasi"
+                                        />
                                         <p className="text-[10px] text-muted-foreground">
                                             Status &ldquo;Berlaku /
                                             Tersertifikasi&rdquo; akan
@@ -659,7 +663,8 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                                 ))}
                                 {masterFacilities.length === 0 && (
                                     <p className="col-span-full text-sm text-stone-500">
-                                        Memuat fasilitas...
+                                        Belum ada fasilitas UMKM. Tambahkan
+                                        melalui halaman Manajemen Fasilitas.
                                     </p>
                                 )}
                             </div>
@@ -669,59 +674,22 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                     <Card className="border-none shadow-sm ring-1 ring-border/50">
                         <CardHeader>
                             <CardTitle className="text-lg font-heading">
-                                Lokasi & Relasi
+                                Koordinat & Coverage
                             </CardTitle>
                             <CardDescription>
-                                Hubungkan UMKM dengan destinasi wisata.
+                                Koordinat menentukan destinasi yang mencakup
+                                UMKM ini.
                             </CardDescription>
                         </CardHeader>
                         <CardContent className="space-y-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="destinationId">
-                                    Destinasi Terkait
-                                </Label>
-                                <select
-                                    id="destinationId"
-                                    className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                    {...form.register("destinationId")}
-                                >
-                                    <option value="">
-                                        Tanpa Relasi Destinasi
-                                    </option>
-                                    {destinations.map((d) => (
-                                        <option key={d.id} value={d.id}>
-                                            {d.name} ({d.city})
-                                        </option>
-                                    ))}
-                                </select>
-                                <p className="text-[10px] text-muted-foreground">
-                                    Pilih destinasi jika UMKM berada di dalam
-                                    atau sekitar area wisata tersebut.
-                                </p>
-                            </div>
+                            <p className="text-xs text-muted-foreground">
+                                UMKM otomatis tampil pada destinasi yang radius
+                                keterjangkauannya mencakup koordinat UMKM.
+                            </p>
 
-                            <div className="space-y-2">
-                                <Label htmlFor="address">Alamat Lengkap</Label>
-                                <div className="relative">
-                                    <MapPin className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                                    <textarea
-                                        id="address"
-                                        rows={2}
-                                        className="flex min-h-[60px] w-full rounded-md border border-input bg-background pl-9 pr-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                        placeholder="Jl. Raya Utama No. 123..."
-                                        {...form.register("address")}
-                                    />
-                                </div>
-                                {form.formState.errors.address && (
-                                    <p className="text-xs text-destructive">
-                                        {form.formState.errors.address.message}
-                                    </p>
-                                )}
-                            </div>
-
-                            <div className="pt-4 border-t space-y-4">
+                            <div className="space-y-4">
                                 <Label className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                                    Lokasi di Peta
+                                    Koordinat UMKM
                                 </Label>
 
                                 <MapPicker
@@ -749,7 +717,11 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                                             onChange={(e) =>
                                                 form.setValue(
                                                     "latitude",
-                                                    parseFloat(e.target.value),
+                                                    e.target.value === ""
+                                                        ? null
+                                                        : Number(
+                                                              e.target.value,
+                                                          ),
                                                 )
                                             }
                                         />
@@ -769,7 +741,11 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                                             onChange={(e) =>
                                                 form.setValue(
                                                     "longitude",
-                                                    parseFloat(e.target.value),
+                                                    e.target.value === ""
+                                                        ? null
+                                                        : Number(
+                                                              e.target.value,
+                                                          ),
                                                 )
                                             }
                                         />

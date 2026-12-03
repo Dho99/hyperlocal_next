@@ -1068,7 +1068,6 @@ async function loadEntities(kind: Kind, limit: number | null, offset: number): P
             select: {
                 id: true, name: true, slug: true, address: true,
                 latitude: true, longitude: true,
-                destination: { select: { city: true, province: true } },
             },
             orderBy: [{ createdAt: "asc" }, { id: "asc" }],
             skip: offset,
@@ -1078,8 +1077,8 @@ async function loadEntities(kind: Kind, limit: number | null, offset: number): P
             id: row.id,
             name: row.name,
             slug: row.slug,
-            city: row.destination?.city ?? null,
-            province: row.destination?.province ?? null,
+            city: null,
+            province: null,
             address: row.address,
             latitude: row.latitude === null ? null : Number(row.latitude),
             longitude: row.longitude === null ? null : Number(row.longitude),

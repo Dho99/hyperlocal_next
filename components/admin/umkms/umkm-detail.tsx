@@ -20,6 +20,7 @@ import {
     Pencil,
 } from "lucide-react";
 import Image from "next/image";
+import { EntityImage } from "@/components/ui/entity-image";
 import { ReadonlyMap } from "@/components/maps";
 
 interface UmkmDetailProps {
@@ -197,13 +198,14 @@ export function UmkmDetail({ id }: UmkmDetailProps) {
             </div>
 
             <div className="relative mb-6 h-[300px] overflow-hidden rounded-xl border border-border">
-                {coverImage ? (
-                    <Image src={coverImage} alt={umkm.name} fill className="object-cover" />
-                ) : (
-                    <div className="flex h-full items-center justify-center bg-muted">
-                        <Store className="h-16 w-16 text-muted-foreground/30" />
-                    </div>
-                )}
+                <EntityImage
+                    src={coverImage}
+                    type="umkm"
+                    categoryName={umkm.category?.name}
+                    alt={umkm.name}
+                    fill
+                    className="object-cover"
+                />
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                 <div className="absolute bottom-6 left-6">
                     <span className="mb-2 inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-amber-800">
@@ -288,12 +290,12 @@ export function UmkmDetail({ id }: UmkmDetailProps) {
                         {umkm.description || "Tidak ada deskripsi tersedia."}
                     </p>
                     <div className="flex flex-wrap gap-2">
-                        {umkm.destination?.destinationHalalFacilities?.slice(0, 4).map((df) => (
-                            <span key={df.id} className="rounded-md bg-secondary/20 px-3 py-1 text-sm text-secondary-foreground">
-                                {df.facility?.name || df.name || "Fasilitas"}
+                        {umkm.facilities?.slice(0, 4).map((facility) => (
+                            <span key={facility.id} className="rounded-md bg-secondary/20 px-3 py-1 text-sm text-secondary-foreground">
+                                {facility.facility?.name || facility.name || "Fasilitas"}
                             </span>
                         ))}
-                        {(!umkm.destination?.destinationHalalFacilities || umkm.destination.destinationHalalFacilities.length === 0) && (
+                        {(!umkm.facilities || umkm.facilities.length === 0) && (
                             <span className="text-sm text-muted-foreground">Tidak ada label fasilitas</span>
                         )}
                     </div>

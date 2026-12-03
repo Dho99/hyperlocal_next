@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import {
     Sparkles,
@@ -16,6 +15,7 @@ import {
 import { getApiErrorMessage } from "@/lib/api-error";
 import { EmptyState } from "./empty-state";
 import { HalalBadge } from "@/components/ui/halal-badge";
+import { EntityImage } from "@/components/ui/entity-image";
 
 interface ExploreDestination {
     id: string;
@@ -102,19 +102,15 @@ function ResultCard({
                 score={destination.aceshScore ?? destination.halalScore}
             />
             <div className="relative aspect-[16/10] rounded-t-xl overflow-hidden bg-muted">
-                {destination.imageUrl ? (
-                    <Image
-                        src={destination.imageUrl}
-                        alt={destination.name}
-                        fill
-                        className="object-cover transition duration-500 group-hover:scale-105"
-                        sizes="(min-width: 1024px) 25vw, (min-width: 768px) 50vw, 100vw"
-                    />
-                ) : (
-                    <div className="flex h-full items-center justify-center rounded-t-xl overflow-hidden">
-                        <MapPin className="h-10 w-10 text-muted-foreground" />
-                    </div>
-                )}
+                <EntityImage
+                    src={destination.imageUrl}
+                    type="destination"
+                    categoryName={destination.categoryName}
+                    alt={destination.name}
+                    fill
+                    className="object-cover transition duration-500 group-hover:scale-105"
+                    sizes="(min-width: 1024px) 25vw, (min-width: 768px) 50vw, 100vw"
+                />
             </div>
             <div className="p-4 space-y-3">
                 <div className="flex items-start justify-between gap-2">

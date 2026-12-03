@@ -2,7 +2,6 @@
 
 import { useEffect, useState, useCallback, Suspense } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import {
     Calendar,
     MapPin,
@@ -18,8 +17,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { EntityImage } from "@/components/ui/entity-image";
 import { cn } from "@/lib/utils";
-import { normalizeImageUrl } from "@/lib/cloudinary/image-url";
 import {
     getFacilityIcon,
     getFacilityIconBg,
@@ -95,6 +94,7 @@ function ItineraryContent() {
         }
         try {
             const data = JSON.parse(raw) as ItineraryPayload;
+            // eslint-disable-next-line react-hooks/set-state-in-effect
             setPayload(data);
         } catch {
             router.replace("/");
@@ -235,22 +235,15 @@ function ItineraryContent() {
 
                                             <div className="flex gap-4">
                                                 <div className="relative h-24 w-32 shrink-0 overflow-hidden rounded-lg bg-muted">
-                                                    {dest.imageUrl ? (
-                                                        <Image
-                                                            src={
-                                                                normalizeImageUrl(dest.imageUrl) ??
-                                                                dest.imageUrl
-                                                            }
-                                                            alt={dest.name}
-                                                            fill
-                                                            className="object-cover"
-                                                            sizes="128px"
-                                                        />
-                                                    ) : (
-                                                        <div className="flex h-full items-center justify-center">
-                                                            <MapPin className="h-6 w-6 text-muted-foreground" />
-                                                        </div>
-                                                    )}
+                                                    <EntityImage
+                                                        src={dest.imageUrl}
+                                                        type="destination"
+                                                        categoryName={dest.categoryName}
+                                                        alt={dest.name}
+                                                        fill
+                                                        sizes="128px"
+                                                        className="object-cover"
+                                                    />
                                                 </div>
 
                                                 <div className="min-w-0 flex-1">
@@ -421,25 +414,15 @@ function ItineraryContent() {
                                                                             className="flex items-center gap-3 rounded-lg border border-border/60 bg-muted/40 p-2 transition-colors hover:border-emerald-300 hover:bg-muted/70"
                                                                         >
                                                                             <div className="relative h-12 w-12 shrink-0 overflow-hidden rounded-md bg-accent">
-                                                                                {umkm.primaryImage ? (
-                                                                                    <Image
-                                                                                        src={
-                                                                                            normalizeImageUrl(
-                                                                                                umkm.primaryImage,
-                                                                                            ) ?? umkm.primaryImage
-                                                                                        }
-                                                                                        alt={
-                                                                                            umkm.name
-                                                                                        }
-                                                                                        fill
-                                                                                        sizes="48px"
-                                                                                        className="object-cover"
-                                                                                    />
-                                                                                ) : (
-                                                                                    <div className="flex h-full items-center justify-center">
-                                                                                        <Store className="size-5 text-border" />
-                                                                                    </div>
-                                                                                )}
+                                                                                <EntityImage
+                                                                                    src={umkm.primaryImage}
+                                                                                    type="umkm"
+                                                                                    categoryName={umkm.categoryName}
+                                                                                    alt={umkm.name}
+                                                                                    fill
+                                                                                    sizes="48px"
+                                                                                    className="object-cover"
+                                                                                />
                                                                             </div>
                                                                             <div className="min-w-0 flex-1">
                                                                                 <div className="flex items-center gap-1">

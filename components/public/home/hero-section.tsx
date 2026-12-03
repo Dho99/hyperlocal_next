@@ -27,9 +27,7 @@ import type { BoundsLiteral } from "@/lib/maps/coverage-bounds";
 import { cn } from "@/lib/utils";
 import { HeroSearch } from "./hero-search";
 import { TopographicPattern } from "@/components/ui/topographic-pattern";
-
-const DEFAULT_DESTINATION_IMAGE =
-    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 180'><rect width='320' height='180' fill='%23e2e8f0'/><text x='160' y='92' dominant-baseline='middle' text-anchor='middle' fill='%2372757a' font-family='system-ui, sans-serif' font-size='16'>No%20Image</text></svg>";
+import { EntityImage } from "@/components/ui/entity-image";
 
 const HeroMapClient = dynamic(() => import("./hero-map-client"), {
     ssr: false,
@@ -317,18 +315,13 @@ export function HeroSection({
                             <div className="grid grid-cols-[1.2fr_1fr] gap-4 items-stretch">
                                 {/* Left Column (Image) */}
                                 <div className="relative w-full min-h-[170px] overflow-hidden rounded-2xl bg-muted border border-border/50 shadow-inner">
-                                    <img
-                                        src={
-                                            selected.image ??
-                                            DEFAULT_DESTINATION_IMAGE
-                                        }
-                                        alt={
-                                            selected.image
-                                                ? `Foto ${selected.name}`
-                                                : "Placeholder destinasi"
-                                        }
-                                        className="h-full w-full object-cover absolute inset-0"
-                                        loading="lazy"
+                                    <EntityImage
+                                        src={selected.image}
+                                        type="destination"
+                                        categoryName={selected.category}
+                                        alt={`Foto ${selected.name}`}
+                                        fill
+                                        className="object-cover"
                                     />
                                 </div>
 

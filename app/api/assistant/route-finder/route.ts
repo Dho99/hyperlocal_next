@@ -341,6 +341,7 @@ interface EnrichedDestination {
     id: string;
     latitude: Prisma.Decimal | null;
     longitude: Prisma.Decimal | null;
+    maxReachabilityRadiusKm?: number | null;
     destinationHalalFacilities?: Array<{
         name: string | null;
         distanceMeters: number | null;
@@ -408,13 +409,14 @@ function buildItineraryFacilities(
 
 function buildItineraryUmkms(
     destination: EnrichedDestination,
+    umkms: NonNullable<EnrichedDestination["umkms"]>,
 ): ItineraryUmkm[] {
     const destLat =
         destination.latitude != null ? Number(destination.latitude) : null;
     const destLng =
         destination.longitude != null ? Number(destination.longitude) : null;
 
-    return (destination.umkms ?? [])
+    return umkms
         .map((u) => {
             const umkmLat = u.latitude != null ? Number(u.latitude) : null;
             const umkmLng = u.longitude != null ? Number(u.longitude) : null;
@@ -1279,31 +1281,61 @@ export async function POST(request: Request) {
                 );
             }
 
-            const enriched = await prisma.destination.findMany({
-                where: { id: { in: validItems.map((i) => i.destinationId) } },
-                include: {
-                    destinationHalalFacilities: {
-                        include: { facility: true },
+            const [enriched, approvedUmkms] = await Promise.all([
+                prisma.destination.findMany({
+                    where: {
+                        id: { in: validItems.map((i) => i.destinationId) },
                     },
-                    umkms: {
-                        where: { validationStatus: "APPROVED" },
-                        include: {
-                            category: true,
-                            images: { orderBy: { isPrimary: "desc" }, take: 1 },
-                            certifications: {
-                                where: { status: "VALID" },
-                                select: { id: true },
-                            },
+                    include: {
+                        destinationHalalFacilities: {
+                            include: { facility: true },
                         },
                     },
-                },
-            });
+                }),
+                prisma.umkm.findMany({
+                    where: {
+                        validationStatus: "APPROVED",
+                        latitude: { not: null },
+                        longitude: { not: null },
+                    },
+                    include: {
+                        category: true,
+                        images: { orderBy: { isPrimary: "desc" }, take: 1 },
+                        certifications: {
+                            where: { status: "VALID" },
+                            select: { id: true },
+                        },
+                    },
+                }),
+            ]);
 
             const facilitiesMap: Record<string, ItineraryFacility[]> = {};
             const umkmsMap: Record<string, ItineraryUmkm[]> = {};
             for (const dest of enriched) {
                 facilitiesMap[dest.id] = buildItineraryFacilities(dest);
-                umkmsMap[dest.id] = buildItineraryUmkms(dest);
+                const destLat =
+                    dest.latitude != null ? Number(dest.latitude) : null;
+                const destLng =
+                    dest.longitude != null ? Number(dest.longitude) : null;
+                const radiusKm = dest.maxReachabilityRadiusKm ?? 5;
+                const nearbyUmkms =
+                    destLat == null || destLng == null || radiusKm <= 0
+                        ? []
+                        : approvedUmkms.filter(
+                              (umkm) =>
+                                  umkm.latitude != null &&
+                                  umkm.longitude != null &&
+                                  haversineDistance(
+                                      destLat,
+                                      destLng,
+                                      Number(umkm.latitude),
+                                      Number(umkm.longitude),
+                                  ) <= radiusKm,
+                          );
+                umkmsMap[dest.id] = buildItineraryUmkms(
+                    dest,
+                    nearbyUmkms,
+                );
             }
 
             const validIdsArr = validItems.map((i) => i.destinationId);

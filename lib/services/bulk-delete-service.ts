@@ -27,6 +27,20 @@ export interface BulkDeleteResult {
     failed: Array<{ id: string; reason: string }>;
 }
 
+export type ManagerBulkDeleteEntity =
+    | "destination"
+    | "accommodation"
+    | "umkm";
+
+const ENTITY_MANAGER_TYPE: Record<
+    ManagerBulkDeleteEntity,
+    "DESTINATION" | "UMKM" | "ACCOMMODATION"
+> = {
+    destination: "DESTINATION",
+    accommodation: "ACCOMMODATION",
+    umkm: "UMKM",
+};
+
 const MAX_BATCH_SIZE = 100;
 
 function failureReason(error: unknown): string {
@@ -127,6 +141,73 @@ export async function bulkDeleteEntities(
     for (const id of uniqueIds) {
         try {
             await deleteOne(entity, id, actorId);
+            deleted += 1;
+        } catch (error: unknown) {
+            failed.push({
+                id,
+                reason: failureReason(error),
+            });
+        }
+    }
+
+    return { deleted, failed };
+}
+
+async function getEntityManagerId(
+    entity: ManagerBulkDeleteEntity,
+    id: string,
+): Promise<{ found: boolean; managerId: string | null }> {
+    if (entity === "destination") {
+        const row = await prisma.destination.findUnique({
+            where: { id },
+            select: { managerId: true },
+        });
+        return { found: Boolean(row), managerId: row?.managerId ?? null };
+    }
+    if (entity === "umkm") {
+        const row = await prisma.umkm.findUnique({
+            where: { id },
+            select: { managerId: true },
+        });
+        return { found: Boolean(row), managerId: row?.managerId ?? null };
+    }
+    const row = await prisma.accommodation.findUnique({
+        where: { id },
+        select: { managerId: true },
+    });
+    return { found: Boolean(row), managerId: row?.managerId ?? null };
+}
+
+export async function bulkDeleteOwnedEntities(
+    entity: ManagerBulkDeleteEntity,
+    ids: string[],
+    actor: {
+        id: string;
+        role: string;
+        managerType: string | null;
+    },
+): Promise<BulkDeleteResult> {
+    const uniqueIds = [...new Set(ids)].slice(0, MAX_BATCH_SIZE);
+    const failed: Array<{ id: string; reason: string }> = [];
+    let deleted = 0;
+
+    for (const id of uniqueIds) {
+        try {
+            const target = await getEntityManagerId(entity, id);
+            if (!target.found) {
+                throw new Error("Data tidak ditemukan");
+            }
+
+            const allowed =
+                actor.role === "admin" ||
+                (actor.role === "manager" &&
+                    actor.managerType === ENTITY_MANAGER_TYPE[entity] &&
+                    target.managerId === actor.id);
+            if (!allowed) {
+                throw new Error("Bukan entitas milik Anda");
+            }
+
+            await deleteOne(entity, id, actor.id);
             deleted += 1;
         } catch (error: unknown) {
             failed.push({

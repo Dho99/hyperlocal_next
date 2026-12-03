@@ -22,6 +22,7 @@ interface BulkDeleteBarProps {
     selectedIds: string[];
     onClear: () => void;
     onDeleted: () => void | Promise<void>;
+    endpoint?: string;
 }
 
 export function BulkDeleteBar({
@@ -30,6 +31,7 @@ export function BulkDeleteBar({
     selectedIds,
     onClear,
     onDeleted,
+    endpoint,
 }: BulkDeleteBarProps) {
     const [open, setOpen] = useState(false);
     const [busy, setBusy] = useState(false);
@@ -39,7 +41,7 @@ export function BulkDeleteBar({
     const handleDelete = async () => {
         setBusy(true);
         try {
-            const result = await bulkDelete(entity, selectedIds);
+            const result = await bulkDelete(entity, selectedIds, endpoint);
             if (result.failed.length > 0) {
                 toast.error(
                     `${result.deleted} ${entityLabel} dihapus, ${result.failed.length} gagal.`,

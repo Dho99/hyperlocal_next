@@ -13,7 +13,6 @@ import {
     Camera,
     Loader2,
     X,
-    MapPin,
     AlertCircle,
     BookOpen,
     Calendar,
@@ -21,6 +20,7 @@ import {
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { EntityImage } from "@/components/ui/entity-image";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useRouter } from "next/navigation";
@@ -582,19 +582,14 @@ function SavedTab() {
 
                         <a href={itemHref} className="block">
                             <div className="relative h-40 w-full bg-stone-100">
-                                {item.imageUrl ? (
-                                    <Image
-                                        src={item.imageUrl}
-                                        alt={item.name}
-                                        fill
-                                        className="object-cover"
-                                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                                    />
-                                ) : (
-                                    <div className="flex h-full items-center justify-center">
-                                        <MapPin className="h-8 w-8 text-stone-300" />
-                                    </div>
-                                )}
+                                <EntityImage
+                                    src={item.imageUrl}
+                                    type={item.type === "DESTINASI" ? "destination" : "umkm"}
+                                    alt={item.name}
+                                    fill
+                                    className="object-cover"
+                                    sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                                />
                                 <div className="absolute bottom-2 left-2">
                                     <span className="rounded-md bg-black/60 backdrop-blur-sm px-2 py-1 text-[10px] font-bold text-white uppercase tracking-wider">
                                         {item.type}

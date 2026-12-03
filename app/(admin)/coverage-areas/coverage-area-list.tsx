@@ -28,13 +28,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import {
     Table,
     TableBody,
@@ -568,29 +562,20 @@ export function CoverageAreaList() {
                                 >
                                     Level Wilayah
                                 </Label>
-                                <Select
+                                <Combobox
                                     value={form.level}
-                                    onValueChange={(v) =>
+                                    onValueChange={(value) =>
                                         setForm((prev) => ({
                                             ...prev,
-                                            level: v,
+                                            level: value,
                                         }))
                                     }
-                                >
-                                    <SelectTrigger className="text-base h-11">
-                                        <SelectValue placeholder="Pilih level" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        {LEVEL_OPTIONS.map((opt) => (
-                                            <SelectItem
-                                                key={opt.value}
-                                                value={opt.value}
-                                            >
-                                                {opt.label}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                    options={LEVEL_OPTIONS}
+                                    placeholder="Pilih level"
+                                    searchPlaceholder="Cari level..."
+                                    ariaLabel="Level wilayah"
+                                    className="h-11 text-base"
+                                />
                             </div>
                             <div className="space-y-2">
                                 <Label

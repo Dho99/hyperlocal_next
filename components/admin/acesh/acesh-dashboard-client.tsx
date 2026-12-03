@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -335,35 +336,35 @@ export function AceshDashboardClient() {
           />
         </div>
         <div className="flex gap-2">
-          <select
+          <Combobox
             value={siapFilter}
-            onChange={(e) => setSiapFilter(e.target.value)}
-            className={cn(
-              "flex h-9 rounded-lg border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              siapFilter !== "all" &&
-                "bg-[#047857] text-white border-transparent",
-            )}
-          >
-            <option value="all">Semua Kesiapan</option>
-            <option value="siap">Siap</option>
-            <option value="berkembang">Berkembang</option>
-            <option value="belum">Belum</option>
-            <option value="belum_dinilai">Belum dinilai</option>
-          </select>
-          <select
+            onValueChange={setSiapFilter}
+            options={[
+              { value: "all", label: "Semua Kesiapan" },
+              { value: "siap", label: "Siap" },
+              { value: "berkembang", label: "Berkembang" },
+              { value: "belum", label: "Belum" },
+              { value: "belum_dinilai", label: "Belum dinilai" },
+            ]}
+            placeholder="Semua Kesiapan"
+            searchPlaceholder="Cari kesiapan..."
+            ariaLabel="Filter kesiapan"
+            className="h-9"
+          />
+          <Combobox
             value={verifFilter}
-            onChange={(e) => setVerifFilter(e.target.value)}
-            className={cn(
-              "flex h-9 rounded-lg border bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-              verifFilter !== "all" &&
-                "bg-[#047857] text-white border-transparent",
-            )}
-          >
-            <option value="all">Semua Status</option>
-            <option value="VERIFIED">Terverifikasi</option>
-            <option value="PENDING">Pending</option>
-            <option value="BELUM_DINILAI">Belum dinilai</option>
-          </select>
+            onValueChange={setVerifFilter}
+            options={[
+              { value: "all", label: "Semua Status" },
+              { value: "VERIFIED", label: "Terverifikasi" },
+              { value: "PENDING", label: "Pending" },
+              { value: "BELUM_DINILAI", label: "Belum dinilai" },
+            ]}
+            placeholder="Semua Status"
+            searchPlaceholder="Cari status..."
+            ariaLabel="Filter status verifikasi"
+            className="h-9"
+          />
           <Button
             variant="outline"
             className="h-9"

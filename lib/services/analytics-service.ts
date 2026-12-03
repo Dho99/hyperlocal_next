@@ -8,6 +8,7 @@ import {
 } from "@/lib/generated/prisma/client";
 import { subDays, startOfDay, startOfWeek, startOfMonth } from "date-fns";
 import { normalizeFacilityType } from "@/lib/config/halal-readiness";
+import { haversineDistance } from "@/lib/utils/haversine-distance";
 
 export async function trackInteraction(data: {
   destinationId: string;
@@ -648,13 +649,22 @@ export async function recalculateHalalReadiness() {
 async function calculateScore(name: string, type: "city" | "province") {
   const where = type === "city" ? { city: name } : { province: name };
   
-  const destinations = await prisma.destination.findMany({
-    where,
-    include: {
-      destinationHalalFacilities: { include: { facility: true } },
-      umkms: { include: { certifications: true } }
-    }
-  });
+  const [destinations, validUmkms] = await Promise.all([
+    prisma.destination.findMany({
+      where,
+      include: {
+        destinationHalalFacilities: { include: { facility: true } },
+      },
+    }),
+    prisma.umkm.findMany({
+      where: {
+        certifications: { some: { status: "VALID" } },
+        latitude: { not: null },
+        longitude: { not: null },
+      },
+      select: { latitude: true, longitude: true },
+    }),
+  ]);
 
   const destinationCount = destinations.length;
   if (destinationCount === 0) return { regionName: name, regionType: type, totalScore: 0 };
@@ -665,9 +675,21 @@ async function calculateScore(name: string, type: "city" | "province") {
 
   destinations.forEach(d => {
     totalFacilityScore += d.destinationHalalFacilities.length;
-    
-    const validUmkms = d.umkms.filter(u => u.certifications.some(c => c.status === "VALID")).length;
-    totalFoodScore += validUmkms;
+
+    const radiusKm = d.maxReachabilityRadiusKm ?? 5;
+    const validUmkmCount =
+      d.latitude == null || d.longitude == null || radiusKm <= 0
+        ? 0
+        : validUmkms.filter(
+            (u) =>
+              haversineDistance(
+                Number(d.latitude),
+                Number(d.longitude),
+                Number(u.latitude),
+                Number(u.longitude),
+              ) <= radiusKm,
+          ).length;
+    totalFoodScore += validUmkmCount;
 
     const worshipFacilities = d.destinationHalalFacilities.filter(
       (f) => normalizeFacilityType(f.facility.facilityType) === "MOSQUE",

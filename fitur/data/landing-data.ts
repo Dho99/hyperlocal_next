@@ -300,12 +300,7 @@ export async function getLandingData() {
                         name: true,
                     },
                 },
-                destination: {
-                    select: {
-                        city: true,
-                        province: true,
-                    },
-                },
+                address: true,
                 certifications: {
                     where: { status: "VALID" },
                     take: 1,
@@ -383,10 +378,7 @@ export async function getLandingData() {
         rating: umkm.rating,
         reviewCount: umkm.reviewCount,
         categoryName: umkm.category?.name ?? null,
-        location: locationLabel(
-            umkm.destination?.city,
-            umkm.destination?.province,
-        ),
+        location: umkm.address ?? "Lokasi belum diisi",
         hasCertification: umkm.certifications.length > 0,
     }));
 

@@ -13,6 +13,7 @@ import {
     X,
 } from "lucide-react";
 import { DocumentDropzone } from "@/components/upload/document-dropzone";
+import { Combobox } from "@/components/ui/combobox";
 
 const STATUS_OPTIONS = [
     {
@@ -163,7 +164,11 @@ export function UmkmValidationForm({
                 toast.success(
                     data.message || "Status validasi berhasil diperbarui",
                 );
-                router.push("/validasi/umkm");
+                router.push(
+                    window.location.pathname.startsWith("/kelola")
+                        ? "/kelola/umkm"
+                        : "/validasi/umkm",
+                );
                 router.refresh();
             } else {
                 toast.error(data.message || "Gagal memperbarui status");
@@ -346,19 +351,14 @@ export function UmkmValidationForm({
                             <label className="block text-xs font-medium text-stone-600 mb-1">
                                 Status Keberlakuan
                             </label>
-                            <select
+                            <Combobox
                                 value={certificationStatus}
-                                onChange={(e) =>
-                                    setCertificationStatus(e.target.value)
-                                }
-                                className={inputClass}
-                            >
-                                {CERTIFICATION_STATUS_OPTIONS.map((opt) => (
-                                    <option key={opt.value} value={opt.value}>
-                                        {opt.label}
-                                    </option>
-                                ))}
-                            </select>
+                                onValueChange={setCertificationStatus}
+                                options={CERTIFICATION_STATUS_OPTIONS}
+                                placeholder="Pilih status"
+                                searchPlaceholder="Cari status..."
+                                ariaLabel="Status keberlakuan sertifikasi"
+                            />
                         </div>
 
                         <div>

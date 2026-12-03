@@ -68,14 +68,12 @@ async function resolveReportTargets(reports: ReportTargetRef[]) {
         name: true,
         slug: true,
         address: true,
-        destination: { select: { name: true } },
       },
     });
     for (const row of rows) {
-      const { destination, ...rest } = row;
       const info: ReportTargetInfo = {
-        ...rest,
-        parentName: destination?.name ?? null,
+        ...row,
+        parentName: null,
       };
       resolved.set(targetKey("UMKM", row.id), info);
       resolved.set(targetKey("UMKM", row.slug), info);

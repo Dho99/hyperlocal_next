@@ -18,6 +18,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { EntityImage } from "@/components/ui/entity-image";
 import {
   MapPin,
   ArrowLeft,
@@ -31,7 +32,6 @@ import {
   ChevronDown,
   ChevronUp,
 } from "lucide-react";
-import Image from "next/image";
 import { Separator } from "@/components/ui/separator";
 import { DynamicContextMap } from "@/components/maps";
 import { RichTextRenderer } from "@/components/editor/rich-text-renderer";
@@ -277,18 +277,14 @@ export function DestinationDetail({ id }: DestinationDetailProps) {
         <div className="md:col-span-2 space-y-6">
           <Card className="overflow-hidden border-none shadow-sm ring-1 ring-border/50">
             <div className="relative aspect-video bg-muted">
-              {destination.images && destination.images.length > 0 ? (
-                <Image
-                  src={destination.images[0].imageUrl}
-                  alt={destination.name}
-                  fill
-                  className="object-cover"
-                />
-              ) : (
-                <div className="flex h-full items-center justify-center text-muted-foreground">
-                  <ImageIcon className="h-12 w-12 opacity-20" />
-                </div>
-              )}
+              <EntityImage
+                src={destination.images?.[0]?.imageUrl}
+                type="destination"
+                categoryName={destination.category?.name}
+                alt={destination.name}
+                fill
+                className="object-cover"
+              />
               <div className="absolute bottom-4 left-4">
                 <Badge className="bg-primary text-primary-foreground border-none px-3 py-1 shadow-lg">
                   {destination.category?.name || "Kategori"}

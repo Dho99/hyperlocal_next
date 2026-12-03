@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Sparkles, MapPin, Loader2, AlertCircle, Star } from "lucide-react";
+import { Combobox } from "@/components/ui/combobox";
+import { EntityImage } from "@/components/ui/entity-image";
 import { cn } from "@/lib/utils";
 import { HalalBadge } from "@/components/ui/halal-badge";
 import { getApiErrorMessage } from "@/lib/api-error";
@@ -86,19 +87,14 @@ function ResultCard({
         >
             <HalalBadge score={destination.halalScore} />
             <div className="relative aspect-[16/10] rounded-t-xl overflow-hidden bg-muted">
-                {destination.imageUrl ? (
-                    <Image
-                        src={destination.imageUrl}
-                        alt={destination.name}
-                        fill
-                        className="object-cover transition duration-500 group-hover:scale-105"
-                        sizes="(min-width: 1024px) 25vw, (min-width: 768px) 50vw, 100vw"
-                    />
-                ) : (
-                    <div className="flex h-full items-center justify-center rounded-t-xl overflow-hidden">
-                        <MapPin className="h-10 w-10 text-muted-foreground" />
-                    </div>
-                )}
+                <EntityImage
+                    src={destination.imageUrl}
+                    type="destination"
+                    alt={destination.name}
+                    fill
+                    className="object-cover transition duration-500 group-hover:scale-105"
+                    sizes="(min-width: 1024px) 25vw, (min-width: 768px) 50vw, 100vw"
+                />
                 <div className="absolute top-3 right-3 inline-flex items-center gap-1 rounded-full bg-card/85 px-2.5 py-1 text-[11px] font-bold text-primary shadow-sm backdrop-blur-md">
                     <Star className="size-3.5 fill-amber-400 text-amber-400" />
                     {matchScore}
@@ -280,18 +276,19 @@ export function AiRecommendations() {
                     >
                         Jumlah:
                     </label>
-                    <select
+                    <Combobox
                         id="result-limit"
-                        value={limit}
-                        onChange={(e) => setLimit(Number(e.target.value))}
-                        className="rounded-lg border border-border/50 bg-card/70 px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-primary/30"
-                    >
-                        <option value={3}>3</option>
-                        <option value={5}>5</option>
-                        <option value={10}>10</option>
-                        <option value={15}>15</option>
-                        <option value={20}>20</option>
-                    </select>
+                        value={String(limit)}
+                        onValueChange={(value) => setLimit(Number(value))}
+                        options={[3, 5, 10, 15, 20].map((value) => ({
+                            value: String(value),
+                            label: String(value),
+                        }))}
+                        placeholder="Jumlah"
+                        searchPlaceholder="Cari jumlah..."
+                        ariaLabel="Jumlah rekomendasi"
+                        className="h-9 w-24 bg-card/70"
+                    />
                 </div>
 
                 <button

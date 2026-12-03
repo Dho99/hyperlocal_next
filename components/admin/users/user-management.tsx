@@ -16,6 +16,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import {
@@ -82,6 +83,23 @@ const ROLE_LABELS: Record<string, string> = {
     manager: "Pengelola",
     user: "User",
 };
+
+const ROLE_OPTIONS = [
+    { value: "manager", label: "Pengelola" },
+    { value: "user", label: "User" },
+    { value: "admin", label: "Admin" },
+];
+
+const MANAGER_TYPE_OPTIONS = [
+    { value: "DESTINATION", label: "Pengelola Destinasi" },
+    { value: "UMKM", label: "Pengelola UMKM" },
+    { value: "ACCOMMODATION", label: "Pengelola Penginapan" },
+];
+
+const USER_STATUS_OPTIONS = [
+    { value: "active", label: "Aktif" },
+    { value: "inactive", label: "Nonaktif" },
+];
 
 function entityCount(user: UserRecord) {
     const counts = user._count;
@@ -301,48 +319,40 @@ export function UserManagement() {
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="user-role">Role</Label>
-                            <select
+                            <Combobox
                                 id="user-role"
                                 value={form.role}
-                                onChange={(event) =>
+                                onValueChange={(value) =>
                                     setForm((prev) => ({
                                         ...prev,
-                                        role: event.target.value,
+                                        role: value,
                                     }))
                                 }
-                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                            >
-                                <option value="manager">Pengelola</option>
-                                <option value="user">User</option>
-                                <option value="admin">Admin</option>
-                            </select>
+                                options={ROLE_OPTIONS}
+                                placeholder="Pilih role"
+                                searchPlaceholder="Cari role..."
+                                ariaLabel="Role pengguna baru"
+                            />
                         </div>
                         {form.role === "manager" && (
                             <div className="space-y-2 md:col-span-2">
                                 <Label htmlFor="manager-type">
                                     Jenis pengelola
                                 </Label>
-                                <select
+                                <Combobox
                                     id="manager-type"
                                     value={form.managerType}
-                                    onChange={(event) =>
+                                    onValueChange={(value) =>
                                         setForm((prev) => ({
                                             ...prev,
-                                            managerType: event.target.value,
+                                            managerType: value,
                                         }))
                                     }
-                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                >
-                                    <option value="DESTINATION">
-                                        Pengelola Destinasi
-                                    </option>
-                                    <option value="UMKM">
-                                        Pengelola UMKM
-                                    </option>
-                                    <option value="ACCOMMODATION">
-                                        Pengelola Penginapan
-                                    </option>
-                                </select>
+                                    options={MANAGER_TYPE_OPTIONS}
+                                    placeholder="Pilih jenis pengelola"
+                                    searchPlaceholder="Cari jenis..."
+                                    ariaLabel="Jenis pengelola baru"
+                                />
                             </div>
                         )}
                         <div className="flex items-end md:col-span-2">
@@ -578,40 +588,37 @@ export function UserManagement() {
                         <div className="grid gap-4 sm:grid-cols-2">
                             <div className="space-y-2">
                                 <Label htmlFor="edit-role">Role</Label>
-                                <select
+                                <Combobox
                                     id="edit-role"
                                     value={editForm.role}
-                                    onChange={(event) =>
+                                    onValueChange={(value) =>
                                         setEditForm((prev) => ({
                                             ...prev,
-                                            role: event.target.value,
+                                            role: value,
                                         }))
                                     }
-                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                >
-                                    <option value="manager">Pengelola</option>
-                                    <option value="user">User</option>
-                                    <option value="admin">Admin</option>
-                                </select>
+                                    options={ROLE_OPTIONS}
+                                    placeholder="Pilih role"
+                                    searchPlaceholder="Cari role..."
+                                    ariaLabel="Role pengguna"
+                                />
                             </div>
                             <div className="space-y-2">
                                 <Label htmlFor="edit-status">Status</Label>
-                                <select
+                                <Combobox
                                     id="edit-status"
                                     value={editForm.banned ? "inactive" : "active"}
-                                    onChange={(event) =>
+                                    onValueChange={(value) =>
                                         setEditForm((prev) => ({
                                             ...prev,
-                                            banned:
-                                                event.target.value ===
-                                                "inactive",
+                                            banned: value === "inactive",
                                         }))
                                     }
-                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                >
-                                    <option value="active">Aktif</option>
-                                    <option value="inactive">Nonaktif</option>
-                                </select>
+                                    options={USER_STATUS_OPTIONS}
+                                    placeholder="Pilih status"
+                                    searchPlaceholder="Cari status..."
+                                    ariaLabel="Status pengguna"
+                                />
                             </div>
                         </div>
                         {editForm.role === "manager" && (
@@ -619,27 +626,20 @@ export function UserManagement() {
                                 <Label htmlFor="edit-manager-type">
                                     Jenis pengelola
                                 </Label>
-                                <select
+                                <Combobox
                                     id="edit-manager-type"
                                     value={editForm.managerType}
-                                    onChange={(event) =>
+                                    onValueChange={(value) =>
                                         setEditForm((prev) => ({
                                             ...prev,
-                                            managerType: event.target.value,
+                                            managerType: value,
                                         }))
                                     }
-                                    className="flex h-10 w-full rounded-md border border-input bg-background px-3 text-sm"
-                                >
-                                    <option value="DESTINATION">
-                                        Pengelola Destinasi
-                                    </option>
-                                    <option value="UMKM">
-                                        Pengelola UMKM
-                                    </option>
-                                    <option value="ACCOMMODATION">
-                                        Pengelola Penginapan
-                                    </option>
-                                </select>
+                                    options={MANAGER_TYPE_OPTIONS}
+                                    placeholder="Pilih jenis pengelola"
+                                    searchPlaceholder="Cari jenis..."
+                                    ariaLabel="Jenis pengelola"
+                                />
                             </div>
                         )}
                         <DialogFooter>

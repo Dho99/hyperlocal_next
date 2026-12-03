@@ -73,6 +73,7 @@ export interface Destination {
     province: string | null;
     latitude: number | null;
     longitude: number | null;
+    maxReachabilityRadiusKm: number | null;
     status: "PENDING" | "APPROVED" | "REJECTED";
     rating: number | null;
     reviewCount: number | null;
@@ -98,6 +99,7 @@ export interface Destination {
         latitude: number | null;
         longitude: number | null;
         validationStatus: string;
+        distanceKm?: number;
     }>;
     umkms?: Array<{
         id: string;
@@ -110,6 +112,7 @@ export interface Destination {
         longitude: number | null;
         rating?: number | null;
         reviewCount?: number | null;
+        distanceKm?: number;
         category?: Category | null;
         images?: Array<{
             id?: string;

@@ -3,7 +3,6 @@
 import { useEffect, useState, useCallback, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import Image from "next/image";
 import {
     Store,
     MapPin,
@@ -14,6 +13,7 @@ import {
     Search,
 } from "lucide-react";
 import { PhotoAttribution } from "@/components/ui/photo-attribution";
+import { EntityImage } from "@/components/ui/entity-image";
 import type { Umkm } from "@/types/umkm";
 
 function getHalalBadge(
@@ -241,18 +241,14 @@ function UmkmContent() {
                                             className="group flex flex-col overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm transition-shadow duration-300 hover:shadow-lg"
                                         >
                                             <div className="relative h-48 overflow-hidden">
-                                                {cover ? (
-                                                    <Image
-                                                        src={cover}
-                                                        alt={umkm.name}
-                                                        fill
-                                                        className="object-cover transition-transform duration-500 group-hover:scale-105"
-                                                    />
-                                                ) : (
-                                                    <div className="flex h-full items-center justify-center bg-muted">
-                                                        <Store className="h-10 w-10 text-muted-foreground" />
-                                                    </div>
-                                                )}
+                                                <EntityImage
+                                                    src={cover}
+                                                    type="umkm"
+                                                    categoryName={umkm.category?.name}
+                                                    alt={umkm.name}
+                                                    fill
+                                                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                                                />
                                                 {badge && (
                                                     <div
                                                         className={`absolute left-3 top-3 flex items-center gap-1 rounded px-2 py-1 text-xs font-semibold backdrop-blur-sm ${badge.variant ===
@@ -289,7 +285,6 @@ function UmkmContent() {
                                                 <p className="mb-3 flex items-center gap-1 text-sm text-muted-foreground">
                                                     <MapPin size={16} />
                                                     {umkm.address ||
-                                                        umkm.destination?.city ||
                                                         "Lokasi UMKM"}
                                                 </p>
                                                 <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-3">

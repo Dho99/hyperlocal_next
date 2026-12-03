@@ -184,14 +184,13 @@ async function loadEntities(kind: Kind, limit: number | null): Promise<Entity[]>
             where: { images: { none: {} } },
             select: {
                 id: true, name: true, slug: true, address: true,
-                destination: { select: { city: true, province: true } },
             },
             orderBy: { createdAt: "asc" },
             take,
         });
         return rows.map((row) => ({
             id: row.id, name: row.name, slug: row.slug, address: row.address,
-            city: row.destination?.city ?? null, province: row.destination?.province ?? null,
+            city: null, province: null,
             kind,
         }));
     }

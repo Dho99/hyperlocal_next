@@ -17,13 +17,7 @@ import {
     FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { CertificationStatus } from "@/lib/generated/prisma";
 import { Loader2, Upload, X, FileText } from "lucide-react";
 import { toast } from "sonner";
@@ -146,24 +140,18 @@ export function CertificationForm({
                     render={({ field }) => (
                         <FormItem>
                             <FormLabel>UMKM</FormLabel>
-                            <Select 
-                                onValueChange={field.onChange} 
-                                defaultValue={field.value}
+                            <Combobox
+                                onValueChange={field.onChange}
+                                value={field.value}
                                 disabled={!!initialData}
-                            >
-                                <FormControl>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Pilih UMKM" />
-                                    </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                    {umkms.map((umkm) => (
-                                        <SelectItem key={umkm.id} value={umkm.id}>
-                                            {umkm.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                                options={umkms.map((umkm) => ({
+                                    value: umkm.id,
+                                    label: umkm.name,
+                                }))}
+                                placeholder="Pilih UMKM"
+                                searchPlaceholder="Cari UMKM..."
+                                ariaLabel="UMKM sertifikasi"
+                            />
                             <FormMessage />
                         </FormItem>
                     )}
@@ -189,20 +177,17 @@ export function CertificationForm({
                         render={({ field }) => (
                             <FormItem>
                                 <FormLabel>Status</FormLabel>
-                                <Select onValueChange={field.onChange} defaultValue={field.value}>
-                                    <FormControl>
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Pilih Status" />
-                                        </SelectTrigger>
-                                    </FormControl>
-                                    <SelectContent>
-                                        {Object.values(CertificationStatus).map((status) => (
-                                            <SelectItem key={status} value={status}>
-                                                {status}
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
+                                <Combobox
+                                    onValueChange={field.onChange}
+                                    value={field.value}
+                                    options={Object.values(CertificationStatus).map((status) => ({
+                                        value: status,
+                                        label: status,
+                                    }))}
+                                    placeholder="Pilih Status"
+                                    searchPlaceholder="Cari status..."
+                                    ariaLabel="Status sertifikasi"
+                                />
                                 <FormMessage />
                             </FormItem>
                         )}

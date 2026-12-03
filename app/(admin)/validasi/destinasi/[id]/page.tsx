@@ -41,13 +41,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { format } from "date-fns";
 import { id as localeId } from "date-fns/locale";
 import { toast } from "sonner";
@@ -61,6 +55,11 @@ export default function ProcessValidationPage() {
     const router = useRouter();
     const params = useParams();
     const id = params.id as string;
+    const listPath =
+        typeof window !== "undefined" &&
+        window.location.pathname.startsWith("/kelola")
+            ? "/kelola/destinasi"
+            : "/validasi/destinasi";
 
     const [validation, setValidation] = useState<Validation | null>(null);
     const [loading, setLoading] = useState(true);
@@ -106,7 +105,7 @@ export default function ProcessValidationPage() {
                     });
                 } else {
                     toast.error(data.message || "Gagal memuat data");
-                        router.push("/validasi/destinasi");
+                        router.push(listPath);
                 }
             } catch (error) {
                 console.error("Error fetching validation detail:", error);
@@ -117,7 +116,7 @@ export default function ProcessValidationPage() {
         };
 
         if (id) fetchDetail();
-    }, [id, router, form]);
+    }, [id, router, form, listPath]);
 
     const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
@@ -158,7 +157,7 @@ export default function ProcessValidationPage() {
 
             if (data.success) {
                 toast.success(data.message);
-                router.push("/validasi/destinasi");
+                router.push(listPath);
                 router.refresh();
             } else {
                 toast.error(data.message || "Gagal memproses validasi");
@@ -192,7 +191,7 @@ export default function ProcessValidationPage() {
                 <div className="flex flex-col gap-4">
                     <div className="flex items-center gap-2 text-sm text-muted-foreground">
                             <Link
-                                href="/validasi/destinasi"
+                                href={listPath}
                                 className="hover:text-primary transition-colors"
                             >
                                 Validasi
@@ -278,7 +277,7 @@ export default function ProcessValidationPage() {
             <div className="flex flex-col gap-4">
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Link
-                        href="/validasi/destinasi"
+                        href={listPath}
                         className="hover:text-primary transition-colors"
                     >
                         Validasi
@@ -481,35 +480,29 @@ export default function ProcessValidationPage() {
                                                 <FormLabel>
                                                     Status Keputusan
                                                 </FormLabel>
-                                                <Select
+                                                <Combobox
                                                     onValueChange={
                                                         field.onChange
                                                     }
                                                     value={field.value}
-                                                >
-                                                    <FormControl>
-                                                        <SelectTrigger>
-                                                            <SelectValue placeholder="Pilih status" />
-                                                        </SelectTrigger>
-                                                    </FormControl>
-                                                    <SelectContent>
-                                                        <SelectItem value="PENDING">
-                                                            Pending (Tunda)
-                                                        </SelectItem>
-                                                        <SelectItem
-                                                            value="APPROVED"
-                                                            className="text-green-600 font-medium"
-                                                        >
-                                                            APPROVED (Disetujui)
-                                                        </SelectItem>
-                                                        <SelectItem
-                                                            value="REJECTED"
-                                                            className="text-red-600 font-medium"
-                                                        >
-                                                            REJECTED (Ditolak)
-                                                        </SelectItem>
-                                                    </SelectContent>
-                                                </Select>
+                                                    options={[
+                                                        {
+                                                            value: "PENDING",
+                                                            label: "Pending (Tunda)",
+                                                        },
+                                                        {
+                                                            value: "APPROVED",
+                                                            label: "APPROVED (Disetujui)",
+                                                        },
+                                                        {
+                                                            value: "REJECTED",
+                                                            label: "REJECTED (Ditolak)",
+                                                        },
+                                                    ]}
+                                                    placeholder="Pilih status"
+                                                    searchPlaceholder="Cari status..."
+                                                    ariaLabel="Status keputusan validasi"
+                                                />
                                                 <FormMessage />
                                             </FormItem>
                                         )}

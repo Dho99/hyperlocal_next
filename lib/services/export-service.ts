@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { startOfDay, endOfDay } from "date-fns";
+import ExcelJS from "exceljs";
 
 export type ReportCategory =
   | "destinations"
@@ -92,7 +93,6 @@ async function getUmkmData(startDate: Date, endDate: Date): Promise<ReportData> 
       createdAt: { gte: startDate, lte: endDate },
     },
     include: {
-      destination: { select: { name: true } },
       category: { select: { name: true } },
       coverageArea: { select: { name: true } },
       certifications: { select: { status: true } },
@@ -117,7 +117,6 @@ async function getUmkmData(startDate: Date, endDate: Date): Promise<ReportData> 
       { key: "validationStatus", label: "Status Validasi" },
       { key: "surveyorNote", label: "Catatan Surveyor" },
       { key: "certificationCount", label: "Jumlah Sertifikasi" },
-      { key: "destination", label: "Destinasi Terkait" },
       { key: "category", label: "Kategori" },
       { key: "coverageArea", label: "Wilayah Cakupan" },
       { key: "externalSource", label: "Sumber Data" },
@@ -137,7 +136,6 @@ async function getUmkmData(startDate: Date, endDate: Date): Promise<ReportData> 
       validationStatus: u.validationStatus,
       surveyorNote: u.surveyorNote ?? "",
       certificationCount: u.certifications.filter((c) => c.status === "VALID").length,
-      destination: u.destination?.name ?? "",
       category: u.category?.name ?? "",
       coverageArea: u.coverageArea?.name ?? "",
       externalSource: u.externalSource ?? "",
@@ -417,7 +415,6 @@ export async function generateCsv(data: ReportData[]): Promise<string> {
 }
 
 export async function generateExcel(data: ReportData[]): Promise<Buffer> {
-  const ExcelJS = require("exceljs");
   const workbook = new ExcelJS.Workbook();
 
   workbook.creator = "Admin";

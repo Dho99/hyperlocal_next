@@ -20,7 +20,7 @@ export default async function NewManagerAccommodationPage() {
                     Tambah Penginapan
                 </h1>
                 <p className="text-sm text-muted-foreground">
-                    Penginapan baru akan berstatus menunggu validasi admin.
+                    Penginapan baru akan berstatus menunggu validasi.
                 </p>
             </div>
             <AccommodationForm redirectTo="/kelola/penginapan" />

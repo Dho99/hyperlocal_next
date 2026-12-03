@@ -15,7 +15,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { Checkbox } from "@/components/ui/checkbox";
+import { EntityImage } from "@/components/ui/entity-image";
 import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { Card, CardContent } from "@/components/ui/card";
@@ -38,7 +40,6 @@ import {
     XCircle,
     Loader2,
     Building2,
-    MapPin,
     AlertTriangle,
 } from "lucide-react";
 import { format } from "date-fns";
@@ -77,6 +78,19 @@ interface HalalValidation {
 
 const TRIAGE_NOTE =
     "PERLU ATENSI KHUSUS: Skor awal di bawah ambang batas minimal ekosistem.";
+
+const ENTITY_FILTER_OPTIONS = [
+    { value: "all", label: "Semua Entitas" },
+    { value: "destination", label: "Destinasi" },
+    { value: "certification", label: "Sertifikasi" },
+];
+
+const STATUS_FILTER_OPTIONS = [
+    { value: "all", label: "Semua Status" },
+    { value: "PENDING", label: "Pending" },
+    { value: "APPROVED", label: "Disetujui" },
+    { value: "REJECTED", label: "Ditolak" },
+];
 
 function isTriageNote(notes: string | null): boolean {
     return notes?.includes(TRIAGE_NOTE) ?? false;
@@ -230,25 +244,24 @@ export function ValidationsClient() {
                                 onChange={(e) => setSearch(e.target.value)}
                             />
                         </div>
-                        <select
-                            className="flex h-9 w-full md:w-[160px] items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        <Combobox
                             value={entityFilter}
-                            onChange={(e) => setEntityFilter(e.target.value)}
-                        >
-                            <option value="all">Semua Entitas</option>
-                            <option value="destination">Destinasi</option>
-                            <option value="certification">Sertifikasi</option>
-                        </select>
-                        <select
-                            className="flex h-9 w-full md:w-[160px] items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                            onValueChange={setEntityFilter}
+                            options={ENTITY_FILTER_OPTIONS}
+                            placeholder="Semua Entitas"
+                            searchPlaceholder="Cari entitas..."
+                            ariaLabel="Filter entitas validasi"
+                            className="h-9 md:w-[160px]"
+                        />
+                        <Combobox
                             value={statusFilter}
-                            onChange={(e) => setStatusFilter(e.target.value)}
-                        >
-                            <option value="all">Semua Status</option>
-                            <option value="PENDING">Pending</option>
-                            <option value="APPROVED">Disetujui</option>
-                            <option value="REJECTED">Ditolak</option>
-                        </select>
+                            onValueChange={setStatusFilter}
+                            options={STATUS_FILTER_OPTIONS}
+                            placeholder="Semua Status"
+                            searchPlaceholder="Cari status..."
+                            ariaLabel="Filter status validasi"
+                            className="h-9 md:w-[160px]"
+                        />
                     </div>
                 </CardContent>
             </Card>
@@ -320,17 +333,17 @@ export function ValidationsClient() {
                                     </TableCell>
                                     <TableCell>
                                         <div className="flex items-center gap-2">
-                                            <div className="h-8 w-8 rounded bg-primary/10 flex items-center justify-center shrink-0">
+                                            <div className="relative h-8 w-8 overflow-hidden rounded bg-primary/10 flex items-center justify-center shrink-0">
                                                 {v.destination ? (
-                                                    v.destination.images?.[0]?.imageUrl ? (
-                                                        <img
-                                                            src={v.destination.images[0].imageUrl}
-                                                            alt=""
-                                                            className="h-8 w-8 rounded object-cover"
-                                                        />
-                                                    ) : (
-                                                        <MapPin className="h-4 w-4 text-primary" />
-                                                    )
+                                                    <EntityImage
+                                                        src={v.destination.images?.[0]?.imageUrl}
+                                                        type="destination"
+                                                        categoryName={v.destination.category?.name}
+                                                        alt={v.destination.name}
+                                                        width={32}
+                                                        height={32}
+                                                        className="h-8 w-8 rounded object-cover"
+                                                    />
                                                 ) : (
                                                     <Building2 className="h-4 w-4 text-primary" />
                                                 )}

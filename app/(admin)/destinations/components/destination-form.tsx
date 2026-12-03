@@ -23,6 +23,7 @@ import { getFacilities } from "@/lib/api/facility";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Combobox } from "@/components/ui/combobox";
 import { Loader2, Building2, MapPin, AlertCircle } from "lucide-react";
 import {
     Card,
@@ -71,6 +72,18 @@ export function DestinationForm({
         Array<{ label: string; message: string }>
     >([]);
 
+    const categoryOptions = categories.map((category) => ({
+        value: category.id,
+        label: category.name,
+    }));
+    const coverageAreaOptions = [
+        { value: "", label: "Tidak ada (default)" },
+        ...coverageAreas.map((area) => ({
+            value: area.id,
+            label: `${area.name} (${area.level})`,
+        })),
+    ];
+
     useEffect(() => {
         async function fetchCoverageAreas() {
             try {
@@ -87,7 +100,7 @@ export function DestinationForm({
     useEffect(() => {
         async function load() {
             try {
-                const facilities = await getFacilities();
+                const facilities = await getFacilities("DESTINATION");
                 setMasterFacilities(facilities);
             } catch {
                 toast.error("Gagal memuat data fasilitas");
@@ -102,7 +115,6 @@ export function DestinationForm({
         ) as unknown as Resolver<DestinationFormValues>,
         defaultValues: {
             name: initialData?.name || "",
-            slug: initialData?.slug || "",
             categoryId: initialData?.categoryId || "",
             coverageAreaId: initialData?.coverageAreaId || null,
             description: initialData?.description ?? "",
@@ -115,6 +127,10 @@ export function DestinationForm({
             longitude: initialData?.longitude
                 ? Number(initialData.longitude)
                 : undefined,
+            maxReachabilityRadiusKm:
+                initialData?.maxReachabilityRadiusKm != null
+                    ? Number(initialData.maxReachabilityRadiusKm)
+                    : 5,
             images:
                 initialData?.images?.map((img) => ({
                     imageUrl: img.imageUrl,
@@ -276,22 +292,14 @@ export function DestinationForm({
                                             <FormLabel>
                                                 Kategori Wisata
                                             </FormLabel>
-                                            <select
-                                                className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                                                {...field}
-                                            >
-                                                <option value="">
-                                                    Pilih Kategori
-                                                </option>
-                                                {categories.map((c) => (
-                                                    <option
-                                                        key={c.id}
-                                                        value={c.id}
-                                                    >
-                                                        {c.name}
-                                                    </option>
-                                                ))}
-                                            </select>
+                                            <Combobox
+                                                value={field.value ?? ""}
+                                                onValueChange={field.onChange}
+                                                options={categoryOptions}
+                                                placeholder="Pilih Kategori"
+                                                searchPlaceholder="Cari kategori..."
+                                                ariaLabel="Kategori destinasi"
+                                            />
                                             <FormMessage />
                                         </FormItem>
                                     )}
@@ -302,20 +310,16 @@ export function DestinationForm({
                                     render={({ field }) => (
                                         <FormItem>
                                             <FormLabel>Coverage Area</FormLabel>
-                                            <select
-                                                className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                                            <Combobox
                                                 value={field.value ?? ""}
-                                                onChange={(e) => field.onChange(e.target.value || null)}
-                                            >
-                                                <option value="">
-                                                    Tidak ada (default)
-                                                </option>
-                                                {coverageAreas.map((a) => (
-                                                    <option key={a.id} value={a.id}>
-                                                        {a.name} ({a.level})
-                                                    </option>
-                                                ))}
-                                            </select>
+                                                onValueChange={(value) =>
+                                                    field.onChange(value || null)
+                                                }
+                                                options={coverageAreaOptions}
+                                                placeholder="Tidak ada (default)"
+                                                searchPlaceholder="Cari area..."
+                                                ariaLabel="Coverage area destinasi"
+                                            />
                                             <p className="text-[10px] text-muted-foreground mt-1">
                                                 Hanya visible secara publik jika area aktif.
                                             </p>
@@ -324,23 +328,6 @@ export function DestinationForm({
                                     )}
                                 />
                             </div>
-
-                                <FormField
-                                    control={form.control}
-                                    name="slug"
-                                    render={({ field }) => (
-                                        <FormItem>
-                                            <FormLabel>Slug URL</FormLabel>
-                                            <FormControl>
-                                                <Input
-                                                    placeholder="danau-hijau-resort"
-                                                    {...field}
-                                                />
-                                            </FormControl>
-                                            <FormMessage />
-                                        </FormItem>
-                                    )}
-                                />
 
                                 <FormField
                                     control={form.control}
@@ -528,6 +515,58 @@ export function DestinationForm({
                                             )}
                                         />
                                     </div>
+
+                                    <FormField
+                                        control={form.control}
+                                        name="maxReachabilityRadiusKm"
+                                        render={({ field }) => (
+                                            <FormItem>
+                                                <FormLabel>
+                                                    Radius Maksimum
+                                                    Keterjangkauan (km)
+                                                </FormLabel>
+                                                <FormControl>
+                                                    <div className="relative">
+                                                        <Input
+                                                            type="number"
+                                                            min="0"
+                                                            max="100"
+                                                            step="0.5"
+                                                            {...field}
+                                                            value={
+                                                                field.value ??
+                                                                ""
+                                                            }
+                                                            onChange={(e) =>
+                                                                field.onChange(
+                                                                    e.target
+                                                                        .value ===
+                                                                        ""
+                                                                        ? 0
+                                                                        : parseFloat(
+                                                                              e
+                                                                                  .target
+                                                                                  .value,
+                                                                          ),
+                                                                )
+                                                            }
+                                                            className="pr-10"
+                                                        />
+                                                        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                                                            km
+                                                        </span>
+                                                    </div>
+                                                </FormControl>
+                                                <p className="text-xs text-muted-foreground">
+                                                    UMKM dan penginapan tanpa
+                                                    destinasi dalam radius ini
+                                                    akan ditautkan otomatis.
+                                                    Isi 0 untuk menonaktifkan.
+                                                </p>
+                                                <FormMessage />
+                                            </FormItem>
+                                        )}
+                                    />
                                 </div>
                             </CardContent>
                         </Card>

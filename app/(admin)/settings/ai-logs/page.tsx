@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { FilterSelect } from "./filter-select";
 
 const STATUS_STYLES: Record<string, string> = {
     SUCCESS: "bg-emerald-100 text-emerald-800",
@@ -139,35 +140,5 @@ export default async function AiLogsPage({
                 </CardContent>
             </Card>
         </div>
-    );
-}
-
-function FilterSelect({
-    name,
-    label,
-    value,
-    options,
-}: {
-    name: string;
-    label: string;
-    value?: string;
-    options: string[];
-}) {
-    return (
-        <label className="space-y-1 text-xs font-medium">
-            <span className="block text-muted-foreground">{label}</span>
-            <select
-                name={name}
-                defaultValue={value ?? ""}
-                className="h-9 rounded-md border bg-background px-3 text-sm"
-            >
-                <option value="">Semua</option>
-                {options.map((option) => (
-                    <option key={option} value={option}>
-                        {option}
-                    </option>
-                ))}
-            </select>
-        </label>
     );
 }

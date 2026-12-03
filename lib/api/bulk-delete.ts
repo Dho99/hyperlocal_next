@@ -19,8 +19,9 @@ export interface BulkDeleteResult {
 export async function bulkDelete(
     entity: BulkDeleteEntity,
     ids: string[],
+    endpoint = "/api/admin/bulk-delete",
 ): Promise<BulkDeleteResult> {
-    const response = await fetch("/api/admin/bulk-delete", {
+    const response = await fetch(endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ entity, ids }),

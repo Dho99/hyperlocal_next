@@ -39,6 +39,19 @@ export default async function proxy(request: NextRequest) {
         return NextResponse.next();
     }
 
+    // Managers can open the same validation detail URLs; render the manager
+    // version while keeping the shared URL.
+    if (
+        isLoggedIn &&
+        session.user.role === "manager" &&
+        path.startsWith("/validasi/") &&
+        path.split("/").filter(Boolean).length >= 3
+    ) {
+        return NextResponse.rewrite(
+            new URL(path.replace(/^\/validasi/, "/kelola/validasi"), request.url),
+        );
+    }
+
     const isAdminPath =
         path.startsWith("/dashboard") ||
         path.startsWith("/destinations") ||

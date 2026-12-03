@@ -395,7 +395,11 @@ export function DestinationValidationForm({
 
             if (data.success) {
                 toast.success(data.message);
-                router.push("/validasi/destinasi");
+                router.push(
+                    window.location.pathname.startsWith("/kelola")
+                        ? "/kelola/destinasi"
+                        : "/validasi/destinasi",
+                );
                 router.refresh();
             } else {
                 toast.error(data.message || "Gagal memproses validasi");

@@ -24,7 +24,7 @@ export default async function NewManagerDestinationPage() {
                     Tambah Destinasi
                 </h1>
                 <p className="text-sm text-muted-foreground">
-                    Destinasi baru akan berstatus menunggu validasi admin.
+                    Destinasi baru akan berstatus menunggu validasi.
                 </p>
             </div>
             <DestinationForm

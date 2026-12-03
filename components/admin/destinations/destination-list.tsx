@@ -20,15 +20,15 @@ import {
     MoreHorizontal,
     Search,
     Eye,
-    MapPin,
     Loader2,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
+import { EntityImage } from "@/components/ui/entity-image";
 import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
-import Image from "next/image";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -49,6 +49,13 @@ interface DestinationListProps {
     categories: Category[];
     initialDestinations?: Destination[];
 }
+
+const STATUS_FILTER_OPTIONS = [
+    { value: "all", label: "Semua Status" },
+    { value: "APPROVED", label: "Terverifikasi" },
+    { value: "PENDING", label: "Pending" },
+    { value: "REJECTED", label: "Ditolak" },
+];
 
 export function DestinationList({
     categories,
@@ -83,6 +90,16 @@ export function DestinationList({
         params,
     });
     const bulk = useBulkSelection(destinations);
+    const categoryOptions = useMemo(
+        () => [
+            { value: "all", label: "Semua Kategori" },
+            ...categories.map((category) => ({
+                value: category.id,
+                label: category.name,
+            })),
+        ],
+        [categories],
+    );
 
     async function handleDelete() {
         if (!selectedDestination) return;
@@ -116,28 +133,24 @@ export function DestinationList({
                                 onChange={(e) => setSearch(e.target.value)}
                             />
                         </div>
-                        <select
-                            className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                        <Combobox
                             value={categoryFilter}
-                            onChange={(e) => setCategoryFilter(e.target.value)}
-                        >
-                            <option value="all">Semua Kategori</option>
-                            {categories.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                    {c.name}
-                                </option>
-                            ))}
-                        </select>
-                        <select
-                            className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                            onValueChange={setCategoryFilter}
+                            options={categoryOptions}
+                            placeholder="Semua Kategori"
+                            searchPlaceholder="Cari kategori..."
+                            ariaLabel="Filter kategori destinasi"
+                            className="h-9"
+                        />
+                        <Combobox
                             value={statusFilter}
-                            onChange={(e) => setStatusFilter(e.target.value)}
-                        >
-                            <option value="all">Semua Status</option>
-                            <option value="APPROVED">Terverifikasi</option>
-                            <option value="PENDING">Pending</option>
-                            <option value="REJECTED">Ditolak</option>
-                        </select>
+                            onValueChange={setStatusFilter}
+                            options={STATUS_FILTER_OPTIONS}
+                            placeholder="Semua Status"
+                            searchPlaceholder="Cari status..."
+                            ariaLabel="Filter status destinasi"
+                            className="h-9"
+                        />
                     </div>
                 </CardContent>
             </Card>
@@ -208,20 +221,15 @@ export function DestinationList({
                                     <TableCell>
                                         <div className="flex items-center gap-3">
                                             <div className="h-10 w-10 rounded bg-muted flex items-center justify-center overflow-hidden shrink-0 border relative">
-                                                {destination.images?.[0] ? (
-                                                    <Image
-                                                        src={
-                                                            destination
-                                                                .images[0]
-                                                                .imageUrl
-                                                        }
-                                                        alt={destination.name}
-                                                        fill
-                                                        className="object-cover"
-                                                    />
-                                                ) : (
-                                                    <MapPin className="h-5 w-5 text-muted-foreground/50" />
-                                                )}
+                                                <EntityImage
+                                                    src={destination.images?.[0]?.imageUrl}
+                                                    type="destination"
+                                                    categoryName={destination.category?.name}
+                                                    alt={destination.name}
+                                                    fill
+                                                    sizes="40px"
+                                                    className="object-cover"
+                                                />
                                             </div>
                                             <div className="flex flex-col min-w-0">
                                                 <span className="font-bold text-sm leading-tight truncate max-w-[180px]">

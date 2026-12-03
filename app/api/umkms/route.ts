@@ -20,7 +20,6 @@ export async function GET(request: Request) {
             searchParams.has("cursor") ||
             searchParams.has("category") ||
             searchParams.has("categoryId") ||
-            searchParams.has("destinationId") ||
             searchParams.has("areaId") ||
             searchParams.has("search") ||
             searchParams.has("scope") ||
@@ -34,8 +33,6 @@ export async function GET(request: Request) {
             const cursor = searchParams.get("cursor") || undefined;
             const categoryId = searchParams.get("categoryId") || undefined;
             const categorySlug = searchParams.get("category") || undefined;
-            const destinationId =
-                searchParams.get("destinationId") || undefined;
             const areaId = searchParams.get("areaId") || undefined;
             const search = searchParams.get("search") || undefined;
             const scope =
@@ -58,7 +55,6 @@ export async function GET(request: Request) {
                 cursor,
                 categoryId,
                 categorySlug,
-                destinationId,
                 areaId,
                 search,
                 scope,

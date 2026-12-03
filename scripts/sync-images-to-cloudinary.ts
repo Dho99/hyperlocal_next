@@ -171,9 +171,9 @@ async function loadEntities(kind: Exclude<Kind, "all">, args: Args): Promise<Ent
             return [{ ...d, kind }];
         }
         if (kind === "umkm") {
-            const u = await prisma.umkm.findUnique({ where: { slug: args.slug }, select: { id: true, name: true, slug: true, address: true, destination: { select: { city: true, province: true } }, images: { select: { id: true, imageUrl: true, publicId: true } } } });
+            const u = await prisma.umkm.findUnique({ where: { slug: args.slug }, select: { id: true, name: true, slug: true, address: true, images: { select: { id: true, imageUrl: true, publicId: true } } } });
             if (!u) { console.error(`Slug not found: ${args.slug}`); process.exit(1); }
-            return [{ id: u.id, name: u.name, slug: u.slug, city: u.destination?.city ?? null, province: u.destination?.province ?? null, address: u.address, images: u.images, kind }];
+            return [{ id: u.id, name: u.name, slug: u.slug, city: null, province: null, address: u.address, images: u.images, kind }];
         }
         const a = await prisma.accommodation.findUnique({ where: { slug: args.slug }, select: { id: true, name: true, slug: true, city: true, province: true, address: true, images: { select: { id: true, imageUrl: true, publicId: true } } } });
         if (!a) { console.error(`Slug not found: ${args.slug}`); process.exit(1); }
@@ -189,12 +189,12 @@ async function loadEntities(kind: Exclude<Kind, "all">, args: Args): Promise<Ent
         return pending.map(p => ({ ...p, kind } as Entity));
     }
     if (kind === "umkm") {
-        const all = await prisma.umkm.findMany({ select: { id: true, name: true, slug: true, address: true, destination: { select: { city: true, province: true } }, images: { select: { id: true, imageUrl: true, publicId: true } } }, orderBy: { createdAt: "asc" } });
+        const all = await prisma.umkm.findMany({ select: { id: true, name: true, slug: true, address: true, images: { select: { id: true, imageUrl: true, publicId: true } } }, orderBy: { createdAt: "asc" } });
         let pending = all.filter(u => u.images.length === 0 || u.images.some(img => !isAlreadyCloudinary(img.imageUrl)));
         console.log(`Total umkm ${all.length}, pending (0 or lh3) ${pending.length}`);
         if (!args.all && args.limit != null) pending = pending.slice(0, args.limit);
         else if (!args.all && args.limit == null) pending = pending.slice(0, 3);
-        return pending.map(u => ({ id: u.id, name: u.name, slug: u.slug, city: u.destination?.city ?? null, province: u.destination?.province ?? null, address: u.address, images: u.images, kind } as Entity));
+        return pending.map(u => ({ id: u.id, name: u.name, slug: u.slug, city: null, province: null, address: u.address, images: u.images, kind } as Entity));
     }
     const all = await prisma.accommodation.findMany({ select: { id: true, name: true, slug: true, city: true, province: true, address: true, images: { select: { id: true, imageUrl: true, publicId: true } } }, orderBy: { createdAt: "asc" } });
     let pending = all.filter(a => a.images.length === 0 || a.images.some(img => !isAlreadyCloudinary(img.imageUrl)));

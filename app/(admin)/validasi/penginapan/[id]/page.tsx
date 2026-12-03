@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { PenginapanValidationForm } from "./penginapan-validation-form";
 import { PhotoGallery } from "@/components/ui/photo-gallery";
+import { EntityImage } from "@/components/ui/entity-image";
 
 interface PageProps {
     params: Promise<{ id: string }>;
@@ -69,15 +70,15 @@ export default async function ValidasiPenginapanDetailPage({ params }: PageProps
                 <div className="lg:col-span-3 space-y-6">
                     {/* Profile Card */}
                     <div className="border border-stone-200 bg-white overflow-hidden">
-                        {primaryImage && (
-                            <div className="aspect-video bg-stone-100 overflow-hidden">
-                                <img
-                                    src={primaryImage}
-                                    alt={accommodation.name}
-                                    className="w-full h-full object-cover"
-                                />
-                            </div>
-                        )}
+                        <div className="relative aspect-video bg-stone-100 overflow-hidden">
+                            <EntityImage
+                                src={primaryImage}
+                                type="accommodation"
+                                alt={accommodation.name}
+                                fill
+                                className="object-cover"
+                            />
+                        </div>
                         <div className="p-5 space-y-5">
                             <div className="flex items-start justify-between">
                                 <div className="flex items-center gap-3">

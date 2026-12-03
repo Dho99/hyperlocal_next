@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
+import {
+    canManageDestination,
+    requireManager,
+} from "@/lib/auth-guard";
 import { aceshEvidenceSchema } from "@/lib/validations/acesh.schema";
 import { calculateAndSaveAssessment } from "@/lib/services/acesh/assessment-recalculation-service";
 import { getErrorMessage } from "@/lib/api-error";
@@ -13,8 +15,8 @@ export async function PUT(
     { params }: { params: Promise<{ id: string }> },
 ) {
     try {
-        const session = await auth.api.getSession({ headers: await headers() });
-        if (!session || session.user.role !== "admin") {
+        const session = await requireManager();
+        if (!session) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
@@ -22,12 +24,18 @@ export async function PUT(
 
         const destination = await prisma.destination.findUnique({
             where: { id },
-            select: { id: true },
+            select: { id: true, managerId: true },
         });
         if (!destination) {
             return NextResponse.json(
                 { error: "Destinasi tidak ditemukan" },
                 { status: 404 },
+            );
+        }
+        if (!canManageDestination(session, destination)) {
+            return NextResponse.json(
+                { error: "Forbidden" },
+                { status: 403 },
             );
         }
 
@@ -95,8 +103,8 @@ export async function POST(
     { params }: { params: Promise<{ id: string }> },
 ) {
     try {
-        const session = await auth.api.getSession({ headers: await headers() });
-        if (!session || session.user.role !== "admin") {
+        const session = await requireManager();
+        if (!session) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
@@ -104,12 +112,18 @@ export async function POST(
 
         const destination = await prisma.destination.findUnique({
             where: { id },
-            select: { id: true },
+            select: { id: true, managerId: true },
         });
         if (!destination) {
             return NextResponse.json(
                 { error: "Destinasi tidak ditemukan" },
                 { status: 404 },
+            );
+        }
+        if (!canManageDestination(session, destination)) {
+            return NextResponse.json(
+                { error: "Forbidden" },
+                { status: 403 },
             );
         }
 

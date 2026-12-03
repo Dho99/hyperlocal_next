@@ -34,14 +34,21 @@ import {
 import { Edit, Trash2, Plus, Loader2, Search } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { toast } from "sonner";
 import { FacilityDialog } from "./facility-dialog";
 import type { Facility } from "@/types/fasilitas";
 import { FACILITY_LABELS } from "@/lib/config/halal-readiness";
+import {
+    FACILITY_SCOPES,
+    FACILITY_SCOPE_LABELS,
+    type FacilityScope,
+} from "@/lib/config/facility-scopes";
 
 export function FacilitiesTable() {
+    const [scope, setScope] = useState<FacilityScope>("DESTINATION");
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [selectedFacility, setSelectedFacility] = useState<Facility | null>(
         null,
@@ -54,7 +61,7 @@ export function FacilitiesTable() {
 
     useEffect(() => {
         let cancelled = false;
-        fetch("/api/facilities")
+        fetch(`/api/facilities?scope=${scope}`)
             .then((response) => (response.ok ? response.json() : null))
             .then((json) => {
                 if (cancelled || !json?.data) return;
@@ -71,14 +78,15 @@ export function FacilitiesTable() {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [scope]);
 
     const params = useMemo(
         () => ({
+            scope,
             search: search || undefined,
             facilityType: facilityType || undefined,
         }),
-        [search, facilityType],
+        [scope, search, facilityType],
     );
 
     const {
@@ -92,6 +100,13 @@ export function FacilitiesTable() {
         params,
     });
     const bulk = useBulkSelection(facilities);
+    const typeOptions = useMemo(
+        () => [
+            { value: "", label: "Semua Kategori" },
+            ...facilityTypes.map((type) => ({ value: type, label: type })),
+        ],
+        [facilityTypes],
+    );
 
     function handleAdd() {
         setSelectedFacility(null);
@@ -135,7 +150,7 @@ export function FacilitiesTable() {
             <Card className="border-none shadow-sm ring-1 ring-border/50">
                 <CardHeader className="flex flex-row items-center justify-between">
                     <CardTitle className="font-heading">
-                        Daftar Fasilitas
+                        Fasilitas {FACILITY_SCOPE_LABELS[scope]}
                     </CardTitle>
                     <Button onClick={handleAdd} className="gap-2" size="sm">
                         <Plus className="h-4 w-4" />
@@ -143,6 +158,23 @@ export function FacilitiesTable() {
                     </Button>
                 </CardHeader>
                 <CardContent>
+                    <div className="mb-4 flex flex-wrap gap-2 border-b pb-3">
+                        {FACILITY_SCOPES.map((item) => (
+                            <Button
+                                key={item}
+                                type="button"
+                                size="sm"
+                                variant={scope === item ? "default" : "ghost"}
+                                onClick={() => {
+                                    setScope(item);
+                                    setFacilityType("");
+                                    setSearch("");
+                                }}
+                            >
+                                {FACILITY_SCOPE_LABELS[item]}
+                            </Button>
+                        ))}
+                    </div>
                     <div className="mb-4 flex flex-wrap items-center gap-2">
                         <div className="relative max-w-sm flex-1">
                             <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
@@ -153,19 +185,15 @@ export function FacilitiesTable() {
                                 onChange={(e) => setSearch(e.target.value)}
                             />
                         </div>
-                        <select
+                        <Combobox
                             value={facilityType}
-                            onChange={(event) => setFacilityType(event.target.value)}
-                            className="h-10 rounded-md border border-border bg-background px-3 text-sm"
-                            aria-label="Filter kategori fasilitas"
-                        >
-                            <option value="">Semua Kategori</option>
-                            {facilityTypes.map((type) => (
-                                <option key={type} value={type}>
-                                    {type}
-                                </option>
-                            ))}
-                        </select>
+                            onValueChange={setFacilityType}
+                            options={typeOptions}
+                            placeholder="Semua Kategori"
+                            searchPlaceholder="Cari kategori..."
+                            ariaLabel="Filter kategori fasilitas"
+                            className="h-10 sm:w-[220px]"
+                        />
                     </div>
                     <BulkDeleteBar
                         entity="facility"
@@ -296,6 +324,7 @@ export function FacilitiesTable() {
                 open={isFormOpen}
                 onOpenChange={handleFormOpenChange}
                 facility={selectedFacility}
+                scope={scope}
                 onSaved={refresh}
             />
 

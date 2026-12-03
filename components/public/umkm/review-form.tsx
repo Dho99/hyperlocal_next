@@ -2,13 +2,12 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
+import { EntityImage } from "@/components/ui/entity-image";
 import {
     MapPin,
     ImagePlus,
     AlertTriangle,
     Send,
-    Store,
     Loader2,
 } from "lucide-react";
 import { StarRatingInput } from "@/components/ui/star-rating";
@@ -78,19 +77,21 @@ export function ReviewForm({ umkm }: ReviewFormProps) {
         );
     }
 
-    const locationText = umkm.address || umkm.destination?.city || "Lokasi tidak tersedia";
+    const locationText = umkm.address || "Lokasi tidak tersedia";
 
     return (
         <div className="mx-auto max-w-3xl px-4 py-12">
             <div className="mb-8 flex items-center gap-4 rounded-xl bg-gray-50 p-4">
                 <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg">
-                    {coverImage ? (
-                        <Image src={coverImage} alt={umkm.name} width={64} height={64} className="h-full w-full object-cover" />
-                    ) : (
-                        <div className="flex h-full w-full items-center justify-center bg-gray-200">
-                            <Store className="h-6 w-6 text-gray-400" />
-                        </div>
-                    )}
+                    <EntityImage
+                        src={coverImage}
+                        type="umkm"
+                        categoryName={umkm.category?.name}
+                        alt={umkm.name}
+                        width={64}
+                        height={64}
+                        className="h-full w-full object-cover"
+                    />
                 </div>
                 <div>
                     <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-gray-500">

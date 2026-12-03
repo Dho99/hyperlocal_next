@@ -15,7 +15,11 @@ export async function GET(request: Request) {
         const latitude = parseCoordinate(searchParams.get("lat"), -90, 90);
         const longitude = parseCoordinate(searchParams.get("lng"), -180, 180);
 
-        if (latitude == null || longitude == null) {
+        if (
+            (searchParams.get("lat") != null && latitude == null) ||
+            (searchParams.get("lng") != null && longitude == null) ||
+            (latitude == null) !== (longitude == null)
+        ) {
             return NextResponse.json(
                 { error: "Koordinat lokasi tidak valid" },
                 { status: 400 },
@@ -24,8 +28,9 @@ export async function GET(request: Request) {
 
         const areaId = searchParams.get("areaId") || undefined;
         const destinations = await getNearbyDestinations({
-            latitude,
-            longitude,
+            ...(latitude != null && longitude != null
+                ? { latitude, longitude }
+                : {}),
             areaId,
         });
 

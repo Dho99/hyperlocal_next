@@ -1,14 +1,12 @@
 "use client";
 
 import { useState, useMemo, useDeferredValue } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import {
     MapPin,
     Star,
     Search,
     Loader2,
-    Building,
     AlertCircle,
     BadgeCheck,
     Clock,
@@ -20,6 +18,7 @@ import { InfiniteScroll } from "@/components/ui/infinite-scroll";
 import type { Accommodation } from "@/types/accommodation";
 import { HalalBadge } from "@/components/ui/halal-badge";
 import { PhotoAttribution } from "@/components/ui/photo-attribution";
+import { EntityImage } from "@/components/ui/entity-image";
 
 const VALIDATION_STATUS_META: Record<
     string,
@@ -90,19 +89,14 @@ function AccommodationCard({ item }: { item: Accommodation }) {
             >
                 <HalalBadge score={item.validatedScore} />
                 <div className="relative h-48 bg-muted rounded-t-xl overflow-hidden">
-                    {primaryImage ? (
-                        <Image
-                            src={primaryImage}
-                            alt={item.name}
-                            fill
-                            className="object-cover transition-transform duration-500 group-hover:scale-105"
-                            sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
-                        />
-                    ) : (
-                        <div className="flex h-full items-center justify-center rounded-t-xl overflow-hidden">
-                            <Building className="h-10 w-10 text-muted-foreground" />
-                        </div>
-                    )}
+                    <EntityImage
+                        src={primaryImage}
+                        type="accommodation"
+                        alt={item.name}
+                        fill
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                        sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                    />
                     {status && StatusIcon && (
                         <div className="absolute bottom-2 left-2">
                             <span

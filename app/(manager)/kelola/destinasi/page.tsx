@@ -3,16 +3,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
+import { ManagerEntityTable } from "@/components/manager/manager-entity-table";
+import { getEntityReportCounts } from "@/lib/services/manager-feedback-service";
 
 export default async function ManagerDestinationsPage() {
     const session = await auth.api.getSession({ headers: await headers() });
@@ -33,11 +26,18 @@ export default async function ManagerDestinationsPage() {
         select: {
             id: true,
             name: true,
+            slug: true,
             city: true,
             status: true,
             createdAt: true,
+            rating: true,
+            reviewCount: true,
         },
     });
+    const reportCounts = await getEntityReportCounts(
+        "destination",
+        destinations,
+    );
 
     return (
         <div className="space-y-6">
@@ -57,52 +57,23 @@ export default async function ManagerDestinationsPage() {
                 </Button>
             </div>
 
-            <div className="rounded-lg border bg-card">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Nama</TableHead>
-                            <TableHead>Kota</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead>Didaftarkan</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {destinations.length === 0 ? (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={4}
-                                    className="py-10 text-center text-sm text-muted-foreground"
-                                >
-                                    Belum ada destinasi. Tambahkan destinasi
-                                    pertama Anda.
-                                </TableCell>
-                            </TableRow>
-                        ) : (
-                            destinations.map((destination) => (
-                                <TableRow key={destination.id}>
-                                    <TableCell className="font-medium">
-                                        {destination.name}
-                                    </TableCell>
-                                    <TableCell>
-                                        {destination.city || "-"}
-                                    </TableCell>
-                                    <TableCell>
-                                        <Badge variant="outline">
-                                            {destination.status}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell className="text-xs text-muted-foreground">
-                                        {destination.createdAt.toLocaleDateString(
-                                            "id-ID",
-                                        )}
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
+            <ManagerEntityTable
+                entity="destination"
+                entityLabel="destinasi"
+                subtitleLabel="Kota"
+                emptyMessage="Belum ada destinasi. Tambahkan destinasi pertama Anda."
+                rows={destinations.map((destination) => ({
+                    id: destination.id,
+                    name: destination.name,
+                    subtitle: destination.city,
+                    status: destination.status,
+                    createdAt: destination.createdAt.toISOString(),
+                    rating: destination.rating,
+                    reviewCount: destination.reviewCount,
+                    reportCount: reportCounts.get(destination.id) ?? 0,
+                    validationHref: `/kelola/validasi/destinasi/${destination.id}`,
+                }))}
+            />
         </div>
     );
 }

@@ -39,6 +39,12 @@ enum PhotoValidityStatus {
   NO_METADATA
 }
 
+enum FacilityScope {
+  DESTINATION
+  UMKM
+  ACCOMMODATION
+}
+
 enum AceshIndicatorGroup {
   ACCESS
   COMMUNICATION
@@ -203,6 +209,7 @@ model Destination {
   province       String?
   latitude       Decimal?         @db.Decimal(10, 7)
   longitude      Decimal?         @db.Decimal(10, 7)
+  maxReachabilityRadiusKm Float?  @default(5) @map("max_reachability_radius_km")
   status         ValidationStatus @default(PENDING)
   rating         Float?           @default(0)
   reviewCount    Int?             @default(0) @map("review_count")
@@ -223,8 +230,6 @@ model Destination {
   manager                    User?                      @relation("DestinationManager", fields: [managerId], references: [id], onDelete: SetNull)
   images                     DestinationImage[]
   reviews                    Review[]
-  umkms                      Umkm[]
-  accommodations             Accommodation[]
   destinationHalalFacilities DestinationHalalFacility[]
   halalValidations           HalalValidation[]
   interactions               DestinationInteraction[]
@@ -247,7 +252,6 @@ model Destination {
 model Accommodation {
   id               String   @id @default(uuid())
   managerId        String?  @map("manager_id")
-  destinationId    String?  @map("destination_id")
   name             String
   slug             String   @unique
   description      Json?
@@ -276,11 +280,9 @@ model Accommodation {
   reviews    Review[]
   facilities AccommodationHalalFacility[]
   manager    User?                  @relation("AccommodationManager", fields: [managerId], references: [id], onDelete: SetNull)
-  destination Destination?          @relation(fields: [destinationId], references: [id], onDelete: SetNull)
 
   @@index([externalId])
   @@index([managerId])
-  @@index([destinationId])
   @@map("accommodations")
 }
 
@@ -409,10 +411,11 @@ model PhotoValidationConfig {
 }
 
 model HalalFacility {
-  id             String   @id @default(uuid())
+  id             String        @id @default(uuid())
+  scope          FacilityScope @default(DESTINATION)
   name           String
   description    String?
-  facilityType   String?  @map("facility_type")
+  facilityType   String?       @map("facility_type")
   latitude       Decimal? @db.Decimal(10, 7)
   longitude      Decimal? @db.Decimal(10, 7)
   externalId     String?  @map("external_id")
@@ -428,6 +431,7 @@ model HalalFacility {
   accommodationHalalFacilities AccommodationHalalFacility[]
 
   @@index([externalId])
+  @@index([scope])
   @@map("halal_facilities")
 }
 
@@ -631,7 +635,6 @@ model HalalReadinessScore {
 
 model Umkm {
   id               String   @id @default(uuid())
-  destinationId    String?  @map("destination_id")
   categoryId       String?  @map("category_id")
   coverageAreaId   String?  @map("coverage_area_id")
   managerId        String?  @map("manager_id")
@@ -657,7 +660,6 @@ model Umkm {
   validationStatus String   @default("PENDING") @map("validation_status")
   surveyorNote     String?  @map("surveyor_note")
 
-  destination         Destination?         @relation(fields: [destinationId], references: [id], onDelete: SetNull)
   category            Category?            @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   coverageArea        CoverageArea?        @relation(fields: [coverageAreaId], references: [id], onDelete: SetNull)
   manager             User?                @relation("UmkmManager", fields: [managerId], references: [id], onDelete: SetNull)
@@ -666,7 +668,6 @@ model Umkm {
   certifications      HalalCertification[]
   umkmHalalFacilities UmkmHalalFacility[]
 
-  @@index([destinationId])
   @@index([categoryId])
   @@index([coverageAreaId])
   @@index([managerId])

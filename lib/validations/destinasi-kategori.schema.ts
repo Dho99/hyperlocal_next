@@ -9,7 +9,8 @@ export const categorySchema = z.object({
         .regex(
             /^[a-z0-9-]+$/,
             "Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung",
-        ),
+        )
+        .optional(),
     description: z.string().optional(),
     type: z.nativeEnum(CategoryType).default(CategoryType.DESTINATION),
 });

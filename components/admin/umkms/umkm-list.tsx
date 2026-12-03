@@ -21,20 +21,19 @@ import {
     Trash2,
     Search,
     Eye,
-    Store,
     Loader2,
     CheckCircle2,
     Clock,
     XCircle,
-    MapPin,
     FileText,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
+import { EntityImage } from "@/components/ui/entity-image";
 import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
-import Image from "next/image";
 import {
     AlertDialog,
     AlertDialogAction,
@@ -52,6 +51,14 @@ import type { Category } from "@/types/category";
 interface UmkmListProps {
     categories: Category[];
 }
+
+const HALAL_FILTER_OPTIONS = [
+    { value: "all", label: "Semua Status Halal" },
+    { value: "certified", label: "Bersertifikat Halal" },
+    { value: "friendly", label: "Tervalidasi Halal" },
+    { value: "pending", label: "Proses Sertifikasi" },
+    { value: "uncertified", label: "Belum Bersertifikat" },
+];
 
 export function UmkmList({ categories }: UmkmListProps) {
     const [search, setSearch] = useState("");
@@ -82,6 +89,16 @@ export function UmkmList({ categories }: UmkmListProps) {
         params,
     });
     const bulk = useBulkSelection(filteredUmkms);
+    const categoryOptions = useMemo(
+        () => [
+            { value: "all", label: "Semua Kategori" },
+            ...categories.map((category) => ({
+                value: category.id,
+                label: category.name,
+            })),
+        ],
+        [categories],
+    );
 
     async function handleDelete() {
         if (!selectedUmkm) return;
@@ -188,30 +205,24 @@ export function UmkmList({ categories }: UmkmListProps) {
                                 onChange={(e) => setSearch(e.target.value)}
                             />
                         </div>
-                        <select
-                            className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                        <Combobox
                             value={categoryFilter}
-                            onChange={(e) => setCategoryFilter(e.target.value)}
-                        >
-                            <option value="all">Semua Kategori</option>
-                            {categories.map((c) => (
-                                <option key={c.id} value={c.id}>
-                                    {c.name}
-                                </option>
-                            ))}
-                        </select>
-                        <select
-                            className="flex h-9 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-1 text-sm shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                            onValueChange={setCategoryFilter}
+                            options={categoryOptions}
+                            placeholder="Semua Kategori"
+                            searchPlaceholder="Cari kategori..."
+                            ariaLabel="Filter kategori UMKM"
+                            className="h-9"
+                        />
+                        <Combobox
                             value={halalFilter}
-                            onChange={(e) => setHalalFilter(e.target.value)}
-                            aria-label="Filter status kehalalan UMKM"
-                        >
-                            <option value="all">Semua Status Halal</option>
-                            <option value="certified">Bersertifikat Halal</option>
-                            <option value="friendly">Tervalidasi Halal</option>
-                            <option value="pending">Proses Sertifikasi</option>
-                            <option value="uncertified">Belum Bersertifikat</option>
-                        </select>
+                            onValueChange={setHalalFilter}
+                            options={HALAL_FILTER_OPTIONS}
+                            placeholder="Semua Status Halal"
+                            searchPlaceholder="Cari status halal..."
+                            ariaLabel="Filter status kehalalan UMKM"
+                            className="h-9"
+                        />
                     </div>
                     <p className="mt-3 text-xs text-muted-foreground">
                         Bersertifikat = sertifikat halal berstatus VALID. Tervalidasi
@@ -249,7 +260,6 @@ export function UmkmList({ categories }: UmkmListProps) {
                             </TableHead>
                             <TableHead className="w-[300px]">UMKM</TableHead>
                             <TableHead>KATEGORI</TableHead>
-                            <TableHead>DESTINASI</TableHead>
                             <TableHead>STATUS HALAL</TableHead>
                             <TableHead className="w-[100px] text-right">
                                 AKSI
@@ -260,7 +270,7 @@ export function UmkmList({ categories }: UmkmListProps) {
                         {filteredUmkms.length === 0 && !isLoading ? (
                             <TableRow>
                                 <TableCell
-                                    colSpan={6}
+                                    colSpan={5}
                                     className="h-32 text-center text-muted-foreground"
                                 >
                                     Tidak ada UMKM ditemukan.
@@ -282,19 +292,15 @@ export function UmkmList({ categories }: UmkmListProps) {
                                     <TableCell>
                                         <div className="flex items-center gap-3">
                                             <div className="h-10 w-10 rounded bg-muted flex items-center justify-center overflow-hidden shrink-0 border relative">
-                                                {umkm.images?.[0] ? (
-                                                    <Image
-                                                        src={
-                                                            umkm.images[0]
-                                                                .imageUrl
-                                                        }
-                                                        alt={umkm.name}
-                                                        fill
-                                                        className="object-cover"
-                                                    />
-                                                ) : (
-                                                    <Store className="h-5 w-5 text-muted-foreground/50" />
-                                                )}
+                                                <EntityImage
+                                                    src={umkm.images?.[0]?.imageUrl}
+                                                    type="umkm"
+                                                    categoryName={umkm.category?.name}
+                                                    alt={umkm.name}
+                                                    fill
+                                                    sizes="40px"
+                                                    className="object-cover"
+                                                />
                                             </div>
                                             <div className="flex flex-col min-w-0">
                                                 <span className="font-bold text-sm leading-tight truncate max-w-[180px]">
@@ -314,18 +320,6 @@ export function UmkmList({ categories }: UmkmListProps) {
                                         >
                                             {umkm.category?.name || "-"}
                                         </Badge>
-                                    </TableCell>
-                                    <TableCell>
-                                        {umkm.destination ? (
-                                            <div className="flex items-center gap-1 text-sm min-w-0">
-                                                <MapPin className="h-3 w-3 text-muted-foreground shrink-0" />
-                                                <span className="truncate max-w-[130px]">{umkm.destination.name}</span>
-                                            </div>
-                                        ) : (
-                                            <span className="text-muted-foreground text-sm">
-                                                -
-                                            </span>
-                                        )}
                                     </TableCell>
                                     <TableCell>
                                         {getStatusBadge(umkm)}

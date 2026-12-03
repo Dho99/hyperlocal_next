@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import {
@@ -40,6 +41,13 @@ import {
 import { toast } from "sonner";
 import type { Accommodation } from "@/types/accommodation";
 
+
+const STATUS_FILTER_OPTIONS = [
+    { value: "", label: "Semua Status" },
+    { value: "PENDING", label: "Pending" },
+    { value: "APPROVED", label: "Disetujui" },
+    { value: "REJECTED", label: "Ditolak" },
+];
 
 const statusBadge: Record<string, { label: string; variant: "default" | "secondary" | "destructive" | "success" | "outline" }> = {
     PENDING: { label: "Pending", variant: "secondary" },
@@ -103,17 +111,15 @@ export function AccommodationList() {
                         className="pl-10"
                     />
                 </div>
-                <select
+                <Combobox
                     value={statusFilter}
-                    onChange={(event) => setStatusFilter(event.target.value)}
-                    className="h-10 rounded-md border border-border bg-background px-3 text-sm"
-                    aria-label="Filter status penginapan"
-                >
-                    <option value="">Semua Status</option>
-                    <option value="PENDING">Pending</option>
-                    <option value="APPROVED">Disetujui</option>
-                    <option value="REJECTED">Ditolak</option>
-                </select>
+                    onValueChange={setStatusFilter}
+                    options={STATUS_FILTER_OPTIONS}
+                    placeholder="Semua Status"
+                    searchPlaceholder="Cari status..."
+                    ariaLabel="Filter status penginapan"
+                    className="h-10 sm:w-[180px]"
+                />
             </div>
 
             <BulkDeleteBar

@@ -24,13 +24,7 @@ import {
     FormLabel,
     FormMessage,
 } from "@/components/ui/form";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { Flag, Loader2 } from "lucide-react";
 
@@ -102,23 +96,17 @@ export function ReportDialog({ targetId, targetType, trigger }: ReportDialogProp
                             render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Alasan</FormLabel>
-                                    <Select
+                                    <Combobox
                                         onValueChange={field.onChange}
-                                        defaultValue={field.value}
-                                    >
-                                        <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Pilih alasan pelaporan" />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            {REPORT_REASONS.map((reason) => (
-                                                <SelectItem key={reason} value={reason}>
-                                                    {reason}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                        value={field.value ?? ""}
+                                        options={REPORT_REASONS.map((reason) => ({
+                                            value: reason,
+                                            label: reason,
+                                        }))}
+                                        placeholder="Pilih alasan pelaporan"
+                                        searchPlaceholder="Cari alasan..."
+                                        ariaLabel="Alasan pelaporan"
+                                    />
                                     <FormMessage />
                                 </FormItem>
                             )}

@@ -9,6 +9,7 @@ import {
 } from "@/lib/pagination/cursorPagination";
 import { calculateHalalScoreFromWeights } from "@/lib/utils/calculate-halal-score";
 import { haversineDistance } from "@/lib/utils/haversine-distance";
+import { makeUniqueSlug, slugifyName } from "@/lib/utils/slug";
 import { estimateTravelTime } from "@/lib/services/acesh/travel-time-service";
 import { calculateAndSaveAssessment } from "@/lib/services/acesh/assessment-recalculation-service";
 import { deleteReportsForTarget } from "@/lib/services/report-service";
@@ -182,32 +183,14 @@ async function validateDestinationCategory(categoryId: string): Promise<void> {
     }
 }
 
+const DEFAULT_COVERAGE_RADIUS_KM = 5;
+
 const destinationIncludes = {
     category: true,
     destinationHalalFacilities: {
         include: {
             facility: true,
             evidences: true,
-        },
-    },
-    umkms: {
-        include: {
-            category: true,
-            images: true,
-            certifications: true,
-        },
-        orderBy: [{ rating: "desc" }, { createdAt: "desc" }],
-        take: 8,
-    },
-    accommodations: {
-        where: { validationStatus: "APPROVED" },
-        select: {
-            id: true,
-            name: true,
-            slug: true,
-            latitude: true,
-            longitude: true,
-            validationStatus: true,
         },
     },
     images: {
@@ -246,24 +229,167 @@ function serializeDestination(raw: DestinationWithIncludes): Destination {
                   }
                 : dhf.facility,
         })),
-        umkms: raw.umkms?.map((umkm) => ({
-            ...umkm,
-            ...displayRatingMetrics(umkm),
-            latitude: umkm.latitude != null ? Number(umkm.latitude) : null,
-            longitude: umkm.longitude != null ? Number(umkm.longitude) : null,
-        })),
-        accommodations: raw.accommodations?.map((accommodation) => ({
-            ...accommodation,
-            latitude:
-                accommodation.latitude != null
-                    ? Number(accommodation.latitude)
-                    : null,
-            longitude:
-                accommodation.longitude != null
-                    ? Number(accommodation.longitude)
-                    : null,
-        })),
     };
+}
+
+type AccommodationCoverageRow = {
+    id: string;
+    name: string;
+    slug: string;
+    latitude: number;
+    longitude: number;
+    validationStatus: string;
+};
+
+async function getApprovedAccommodationCoverageRows(): Promise<
+    AccommodationCoverageRow[]
+> {
+    const rows = await prisma.accommodation.findMany({
+        where: {
+            validationStatus: "APPROVED",
+            latitude: { not: null },
+            longitude: { not: null },
+        },
+        select: {
+            id: true,
+            name: true,
+            slug: true,
+            latitude: true,
+            longitude: true,
+            validationStatus: true,
+        },
+    });
+    return rows.map((row) => ({
+        ...row,
+        latitude: Number(row.latitude),
+        longitude: Number(row.longitude),
+    }));
+}
+
+function withAccommodationCoverage(
+    destination: Destination,
+    accommodations: AccommodationCoverageRow[],
+): Destination {
+    if (
+        destination.latitude == null ||
+        destination.longitude == null ||
+        accommodations.length === 0
+    ) {
+        return { ...destination, accommodations: [] };
+    }
+
+    const radiusKm =
+        destination.maxReachabilityRadiusKm != null
+            ? Number(destination.maxReachabilityRadiusKm)
+            : DEFAULT_COVERAGE_RADIUS_KM;
+    if (radiusKm <= 0) {
+        return { ...destination, accommodations: [] };
+    }
+
+    return {
+        ...destination,
+        accommodations: accommodations
+            .map((accommodation) => ({
+                ...accommodation,
+                distanceKm: haversineDistance(
+                    Number(destination.latitude),
+                    Number(destination.longitude),
+                    accommodation.latitude,
+                    accommodation.longitude,
+                ),
+            }))
+            .filter((accommodation) => accommodation.distanceKm <= radiusKm)
+            .sort((a, b) => a.distanceKm - b.distanceKm),
+    };
+}
+
+type UmkmCoverageRow = NonNullable<Destination["umkms"]>[number] & {
+    latitude: number;
+    longitude: number;
+};
+
+async function getUmkmCoverageRows(): Promise<UmkmCoverageRow[]> {
+    const rows = await prisma.umkm.findMany({
+        where: {
+            latitude: { not: null },
+            longitude: { not: null },
+        },
+        select: {
+            id: true,
+            name: true,
+            slug: true,
+            description: true,
+            address: true,
+            phone: true,
+            latitude: true,
+            longitude: true,
+            rating: true,
+            reviewCount: true,
+            category: true,
+            images: true,
+            certifications: true,
+        },
+    });
+    return rows.map((row) => ({
+        ...row,
+        ...displayRatingMetrics(row),
+        latitude: Number(row.latitude),
+        longitude: Number(row.longitude),
+    }));
+}
+
+function withUmkmCoverage(
+    destination: Destination,
+    umkms: UmkmCoverageRow[],
+): Destination {
+    if (
+        destination.latitude == null ||
+        destination.longitude == null ||
+        umkms.length === 0
+    ) {
+        return { ...destination, umkms: [] };
+    }
+
+    const radiusKm =
+        destination.maxReachabilityRadiusKm != null
+            ? Number(destination.maxReachabilityRadiusKm)
+            : DEFAULT_COVERAGE_RADIUS_KM;
+    if (radiusKm <= 0) {
+        return { ...destination, umkms: [] };
+    }
+
+    return {
+        ...destination,
+        umkms: umkms
+            .map((umkm) => ({
+                ...umkm,
+                distanceKm: haversineDistance(
+                    Number(destination.latitude),
+                    Number(destination.longitude),
+                    umkm.latitude,
+                    umkm.longitude,
+                ),
+            }))
+            .filter((umkm) => umkm.distanceKm <= radiusKm)
+            .sort((a, b) => a.distanceKm - b.distanceKm)
+            .slice(0, 8),
+    };
+}
+
+async function attachDestinationCoverage(
+    destinations: Destination[],
+): Promise<Destination[]> {
+    if (destinations.length === 0) return destinations;
+    const [accommodations, umkms] = await Promise.all([
+        getApprovedAccommodationCoverageRows(),
+        getUmkmCoverageRows(),
+    ]);
+    return destinations.map((destination) =>
+        withUmkmCoverage(
+            withAccommodationCoverage(destination, accommodations),
+            umkms,
+        ),
+    );
 }
 
 /**
@@ -384,8 +510,8 @@ export async function getDestinations(
  * annotated and sorted by distance from the visitor.
  */
 export async function getNearbyDestinations(params: {
-    latitude: number;
-    longitude: number;
+    latitude?: number;
+    longitude?: number;
     areaId?: string;
 }): Promise<Destination[]> {
     const visibleIds = await resolveVisibleDestinationIds(params.areaId);
@@ -397,13 +523,16 @@ export async function getNearbyDestinations(params: {
         orderBy: getDestinationOrderBy("newest"),
     });
 
-    return withDistanceFrom(
-        data.map(serializeDestination),
-        {
-            latitude: params.latitude,
-            longitude: params.longitude,
-        },
-    );
+    const serialized = data.map(serializeDestination);
+    const withCoverage = await attachDestinationCoverage(serialized);
+    if (params.latitude == null || params.longitude == null) {
+        return withCoverage;
+    }
+
+    return withDistanceFrom(withCoverage, {
+        latitude: params.latitude,
+        longitude: params.longitude,
+    });
 }
 
 export async function getDestination(
@@ -429,20 +558,36 @@ export async function getDestination(
         return null;
     }
 
-    return serializeDestination(data);
+    const [destination] = await attachDestinationCoverage([
+        serializeDestination(data),
+    ]);
+    return destination;
 }
 
 export async function createDestination(values: DestinationFormValues) {
     const { facilities, images, ...data } = values;
+    delete data.slug;
     await validateDestinationCategory(data.categoryId);
+    const existingSlugs = await prisma.destination.findMany({
+        select: { slug: true },
+    });
+    const slug = makeUniqueSlug(
+        slugifyName(data.name),
+        new Set(existingSlugs.map((item) => item.slug)),
+    );
     const isExifValidationEnabled = await getExifValidationEnabled();
 
     const destination = await prisma.$transaction(async (tx) => {
         const facilityIds = facilities?.map((f) => f.facilityId) || [];
 
         const masterFacilities = await tx.halalFacility.findMany({
-            where: { id: { in: facilityIds } },
+            where: { id: { in: facilityIds }, scope: "DESTINATION" },
         });
+        if (masterFacilities.length !== new Set(facilityIds).size) {
+            throw new Error(
+                "Fasilitas yang dipilih bukan fasilitas destinasi yang valid",
+            );
+        }
 
         const photoIssues: PhotoValidationIssue[] = [];
 
@@ -532,6 +677,7 @@ export async function createDestination(values: DestinationFormValues) {
         const destination = await tx.destination.create({
             data: {
                 ...data,
+                slug,
                 description: data.description ?? undefined,
                 status: "PENDING",
                 halalScore,
@@ -591,6 +737,7 @@ export async function updateDestination(
     values: DestinationFormValues,
 ) {
     const { facilities, images, ...data } = values;
+    delete data.slug;
     await validateDestinationCategory(data.categoryId);
     const isExifValidationEnabled = await getExifValidationEnabled();
 
@@ -598,8 +745,13 @@ export async function updateDestination(
         const facilityIds = facilities?.map((f) => f.facilityId) || [];
 
         const masterFacilities = await tx.halalFacility.findMany({
-            where: { id: { in: facilityIds } },
+            where: { id: { in: facilityIds }, scope: "DESTINATION" },
         });
+        if (masterFacilities.length !== new Set(facilityIds).size) {
+            throw new Error(
+                "Fasilitas yang dipilih bukan fasilitas destinasi yang valid",
+            );
+        }
 
         const photoIssues: PhotoValidationIssue[] = [];
 

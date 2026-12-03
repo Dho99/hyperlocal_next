@@ -1,11 +1,11 @@
 "use client";
 
 import { motion } from "framer-motion";
-import Image from "next/image";
 import Link from "next/link";
 import { Compass } from "lucide-react";
 import type { RouteIdea } from "@/fitur/data/utils";
 import { SectionHeading } from "@/components/public/home/section-heading";
+import { EntityImage } from "@/components/ui/entity-image";
 
 interface RouteInspirationProps {
     items: RouteIdea[];
@@ -53,17 +53,14 @@ export function RouteInspiration({ items }: RouteInspirationProps) {
                             className="group relative block aspect-[16/9] overflow-hidden rounded-2xl border border-border/30 bg-card shadow-lg shadow-black/10"
                             href={`/destinasi?search=${encodeURIComponent(route.location)}`}
                         >
-                            {route.imageUrl ? (
-                                <Image
-                                    alt={route.name}
-                                    className="object-cover transition duration-500 group-hover:scale-105"
-                                    fill
-                                    sizes="(min-width: 768px) 33vw, 100vw"
-                                    src={route.imageUrl}
-                                />
-                            ) : (
-                                <div className="absolute inset-0 bg-emerald-100" />
-                            )}
+                            <EntityImage
+                                src={route.imageUrl}
+                                type="destination"
+                                alt={route.name}
+                                fill
+                                className="object-cover transition duration-500 group-hover:scale-105"
+                                sizes="(min-width: 768px) 33vw, 100vw"
+                            />
                             <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent" />
                             <div className="absolute inset-x-0 bottom-0 p-4 text-white">
                                 <h3 className="font-heading text-lg font-bold">

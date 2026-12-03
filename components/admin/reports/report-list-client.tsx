@@ -16,6 +16,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Combobox } from "@/components/ui/combobox";
 import { BulkDeleteBar } from "@/components/admin/bulk/bulk-delete-bar";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import {
@@ -49,13 +50,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import Link from "next/link";
 import { Report } from "@/types/report";
 
@@ -479,30 +473,30 @@ export function ReportListClient() {
                                     <Label htmlFor="status">
                                         Update Status
                                     </Label>
-                                    <Select
+                                    <Combobox
                                         value={status}
-                                        onValueChange={(v) =>
-                                            setStatus(v as Report["status"])
+                                        onValueChange={(value) =>
+                                            setStatus(value as Report["status"])
                                         }
-                                    >
-                                        <SelectTrigger>
-                                            <SelectValue placeholder="Pilih status baru" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="PENDING">
-                                                Pending
-                                            </SelectItem>
-                                            <SelectItem value="INVESTIGATING">
-                                                Investigating
-                                            </SelectItem>
-                                            <SelectItem value="RESOLVED">
-                                                Resolved
-                                            </SelectItem>
-                                            <SelectItem value="REJECTED">
-                                                Rejected
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
+                                        options={[
+                                            { value: "PENDING", label: "Pending" },
+                                            {
+                                                value: "INVESTIGATING",
+                                                label: "Investigating",
+                                            },
+                                            {
+                                                value: "RESOLVED",
+                                                label: "Resolved",
+                                            },
+                                            {
+                                                value: "REJECTED",
+                                                label: "Rejected",
+                                            },
+                                        ]}
+                                        placeholder="Pilih status baru"
+                                        searchPlaceholder="Cari status..."
+                                        ariaLabel="Status laporan"
+                                    />
                                 </div>
 
                                 <div className="space-y-2">
