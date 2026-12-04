@@ -1,28 +1,20 @@
 "use client";
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import Image from "next/image";
 import Link from "next/link";
 import {
     AlertCircle,
-    ArrowDownUp,
     Loader2,
     MapPin,
     Search,
     SlidersHorizontal,
-    Star,
     X,
 } from "lucide-react";
 import { useCursorPagination } from "@/hooks/use-cursor-pagination";
 import { InfiniteScroll } from "@/components/ui/infinite-scroll";
 import { Button } from "@/components/ui/button";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
+import { EntityImage } from "@/components/ui/entity-image";
 import type { Destination } from "@/types/destination";
 import { HalalBadge } from "@/components/ui/halal-badge";
 import { PhotoAttribution } from "@/components/ui/photo-attribution";
@@ -61,19 +53,15 @@ function DestinationCard({ dest }: { dest: Destination }) {
             >
                 <HalalBadge score={displayScore} />
                 <div className="relative h-48 bg-muted rounded-t-xl overflow-hidden">
-                    {primaryImage ? (
-                        <Image
-                            src={primaryImage}
-                            alt={dest.name}
-                            fill
-                            className="object-cover transition-transform duration-500 group-hover:scale-105"
-                            sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                        />
-                    ) : (
-                        <div className="flex h-full items-center justify-center rounded-t-xl overflow-hidden">
-                            <MapPin className="h-10 w-10 text-muted-foreground" />
-                        </div>
-                    )}
+                    <EntityImage
+                        src={primaryImage}
+                        type="destination"
+                        categoryName={dest.category?.name}
+                        alt={dest.name}
+                        fill
+                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                        sizes="(max-width: 768px) 100vw, (max-width: 1024px) 50vw, 25vw"
+                    />
                 </div>
                 <div className="p-4 space-y-2">
                     <h3 className="font-heading font-semibold text-foreground group-hover:text-primary transition-colors line-clamp-1">
@@ -109,6 +97,16 @@ export function PublicDestinationList({ categories }: PublicDestinationListProps
     const [isScrolled, setIsScrolled] = useState(false);
     const [showMobileFilters, setShowMobileFilters] = useState(false);
     const deferredSearch = useDeferredValue(search);
+    const categoryFilterOptions = useMemo(
+        () => [
+            { value: "all", label: "Semua kategori" },
+            ...categories.map((category) => ({
+                value: category.id,
+                label: category.name,
+            })),
+        ],
+        [categories],
+    );
 
     useEffect(() => {
         const handleScroll = () => {
@@ -216,48 +214,35 @@ export function PublicDestinationList({ categories }: PublicDestinationListProps
                             {/* Collapsible Mobile Filter Controls */}
                             {showMobileFilters && (
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1 animate-in fade-in-0 slide-in-from-top-1 duration-200">
-                                    <Select value={categoryId} onValueChange={setCategoryId}>
-                                        <SelectTrigger className="h-9 border-border bg-card text-foreground text-xs">
-                                            <SlidersHorizontal className="mr-2 size-3.5 text-muted-foreground" />
-                                            <SelectValue placeholder="Kategori" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="all">Semua kategori</SelectItem>
-                                            {categories.map((category) => (
-                                                <SelectItem key={category.id} value={category.id}>
-                                                    {category.name}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                    <Combobox
+                                        value={categoryId}
+                                        onValueChange={setCategoryId}
+                                        options={categoryFilterOptions}
+                                        placeholder="Kategori"
+                                        searchPlaceholder="Cari kategori..."
+                                        ariaLabel="Filter kategori"
+                                        className="h-9 text-xs"
+                                    />
 
-                                    <Select value={minScore} onValueChange={setMinScore}>
-                                        <SelectTrigger className="h-9 border-border bg-card text-foreground text-xs">
-                                            <Star className="mr-2 size-3.5 text-muted-foreground" />
-                                            <SelectValue placeholder="Skor" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {scoreFilters.map((option) => (
-                                                <SelectItem key={option.value} value={option.value}>
-                                                    {option.label}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                    <Combobox
+                                        value={minScore}
+                                        onValueChange={setMinScore}
+                                        options={[...scoreFilters]}
+                                        placeholder="Skor"
+                                        searchPlaceholder="Cari skor..."
+                                        ariaLabel="Filter skor"
+                                        className="h-9 text-xs"
+                                    />
 
-                                    <Select value={sort} onValueChange={setSort}>
-                                        <SelectTrigger className="h-9 border-border bg-card text-foreground text-xs">
-                                            <ArrowDownUp className="mr-2 size-3.5 text-muted-foreground" />
-                                            <SelectValue placeholder="Urutkan" />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {sortOptions.map((option) => (
-                                                <SelectItem key={option.value} value={option.value}>
-                                                    {option.label}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                    <Combobox
+                                        value={sort}
+                                        onValueChange={setSort}
+                                        options={[...sortOptions]}
+                                        placeholder="Urutkan"
+                                        searchPlaceholder="Cari urutan..."
+                                        ariaLabel="Urutkan destinasi"
+                                        className="h-9 text-xs"
+                                    />
                                 </div>
                             )}
                         </div>
@@ -285,48 +270,35 @@ export function PublicDestinationList({ categories }: PublicDestinationListProps
                                 )}
                             </div>
 
-                            <Select value={categoryId} onValueChange={setCategoryId}>
-                                <SelectTrigger className="h-10 border-border bg-card text-foreground">
-                                    <SlidersHorizontal className="mr-2 size-4 text-muted-foreground" />
-                                    <SelectValue placeholder="Kategori" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="all">Semua kategori</SelectItem>
-                                    {categories.map((category) => (
-                                        <SelectItem key={category.id} value={category.id}>
-                                            {category.name}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            <Combobox
+                                value={categoryId}
+                                onValueChange={setCategoryId}
+                                options={categoryFilterOptions}
+                                placeholder="Kategori"
+                                searchPlaceholder="Cari kategori..."
+                                ariaLabel="Filter kategori"
+                                className="h-10"
+                            />
 
-                            <Select value={minScore} onValueChange={setMinScore}>
-                                <SelectTrigger className="h-10 border-border bg-card text-foreground">
-                                    <Star className="mr-2 size-4 text-muted-foreground" />
-                                    <SelectValue placeholder="Skor" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {scoreFilters.map((option) => (
-                                        <SelectItem key={option.value} value={option.value}>
-                                            {option.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            <Combobox
+                                value={minScore}
+                                onValueChange={setMinScore}
+                                options={[...scoreFilters]}
+                                placeholder="Skor"
+                                searchPlaceholder="Cari skor..."
+                                ariaLabel="Filter skor"
+                                className="h-10"
+                            />
 
-                            <Select value={sort} onValueChange={setSort}>
-                                <SelectTrigger className="h-10 border-border bg-card text-foreground">
-                                    <ArrowDownUp className="mr-2 size-4 text-muted-foreground" />
-                                    <SelectValue placeholder="Urutkan" />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {sortOptions.map((option) => (
-                                        <SelectItem key={option.value} value={option.value}>
-                                            {option.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                            <Combobox
+                                value={sort}
+                                onValueChange={setSort}
+                                options={[...sortOptions]}
+                                placeholder="Urutkan"
+                                searchPlaceholder="Cari urutan..."
+                                ariaLabel="Urutkan destinasi"
+                                className="h-10"
+                            />
 
                             <Button
                                 type="button"

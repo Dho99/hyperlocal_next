@@ -1,12 +1,12 @@
 "use client";
 
 import { motion } from "framer-motion";
-import Image from "next/image";
 import Link from "next/link";
 import { Bookmark, MapPin, Star } from "lucide-react";
 import type { DestinationCard } from "@/fitur/data/utils";
 import { HalalBadge } from "@/components/ui/halal-badge";
 import { PhotoAttribution } from "@/components/ui/photo-attribution";
+import { EntityImage } from "@/components/ui/entity-image";
 
 interface DestinationCardProps {
     destination: DestinationCard;
@@ -28,19 +28,15 @@ export function DestinationCardComponent({
                     score={destination.aceshScore ?? destination.halalScore}
                 />
                 <div className="relative aspect-[16/10] rounded-t-2xl overflow-hidden bg-muted">
-                    {destination.imageUrl ? (
-                        <Image
-                            alt={destination.name}
-                            className="object-cover transition duration-500 group-hover:scale-105"
-                            fill
-                            sizes="(min-width: 1024px) 25vw, (min-width: 768px) 50vw, 100vw"
-                            src={destination.imageUrl}
-                        />
-                    ) : (
-                        <div className="flex h-full items-center justify-center text-accent rounded-t-2xl overflow-hidden">
-                            <MapPin className="size-10" />
-                        </div>
-                    )}
+                    <EntityImage
+                        alt={destination.name}
+                        type="destination"
+                        categoryName={destination.category}
+                        src={destination.imageUrl}
+                        fill
+                        sizes="(min-width: 1024px) 25vw, (min-width: 768px) 50vw, 100vw"
+                        className="object-cover transition duration-500 group-hover:scale-105"
+                    />
                     <span
                         aria-label={`Simpan ${destination.name}`}
                         className="absolute right-3 top-3 flex size-8 items-center justify-center rounded-full bg-card/75 text-accent backdrop-blur-md"

@@ -49,17 +49,13 @@ export const umkmSchema = z.object({
         .regex(
             /^[a-z0-9-]+$/,
             "Slug hanya boleh berisi huruf kecil, angka, dan tanda hubung",
-        ),
+        )
+        .optional(),
     owner: z
         .preprocess(
             (v) => (typeof v === "string" && v.trim() === "" ? null : v),
             z.string().min(2, "Nama pemilik minimal 2 karakter").nullable().optional(),
         ),
-    destinationId: z
-        .string()
-        .uuid("Pilih destinasi yang valid")
-        .optional()
-        .nullable(),
     coverageAreaId: z.string().nullable().optional(),
     categoryId: z
         .string()
@@ -87,6 +83,10 @@ export const umkmSchema = z.object({
     images: z.array(z.object({ imageUrl: z.string() })).optional(),
     facilityIds: z.array(z.string().uuid()).optional(),
     certification: umkmCertificationSchema.optional().nullable(),
+});
+
+export const umkmDraftSchema = umkmSchema.partial().extend({
+    name: umkmSchema.shape.name,
 });
 
 export type UmkmFormValues = z.infer<typeof umkmSchema>;

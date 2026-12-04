@@ -9,8 +9,8 @@ export default function FacilitiesPage() {
                         Manajemen Fasilitas
                     </h1>
                     <p className="text-muted-foreground">
-                        Kelola data master fasilitas halal yang tersedia di
-                        berbagai destinasi.
+                        Kelola katalog fasilitas halal terpisah untuk destinasi,
+                        UMKM, dan penginapan.
                     </p>
                 </div>
             </div>

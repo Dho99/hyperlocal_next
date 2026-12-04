@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import {
     List,
     Map,
@@ -15,6 +14,7 @@ import {
     AlertCircle,
 } from "lucide-react";
 import type { Umkm } from "@/types/umkm";
+import { EntityImage } from "@/components/ui/entity-image";
 
 interface UmkmListProps {
     initialSearch?: string;
@@ -327,18 +327,14 @@ export function UmkmList({ initialSearch, initialCategory }: UmkmListProps) {
                                             className="group flex flex-col overflow-hidden rounded-xl border border-border/50 bg-card shadow-sm transition-shadow duration-300 hover:shadow-lg"
                                         >
                                             <div className="relative h-48 overflow-hidden">
-                                                {cover ? (
-                                                    <Image
-                                                        src={cover}
-                                                        alt={umkm.name}
-                                                        fill
-                                                        className="object-cover transition-transform duration-500 group-hover:scale-105"
-                                                    />
-                                                ) : (
-                                                    <div className="flex h-full items-center justify-center bg-muted">
-                                                        <Store className="h-10 w-10 text-muted-foreground" />
-                                                    </div>
-                                                )}
+                                                <EntityImage
+                                                    src={cover}
+                                                    type="umkm"
+                                                    categoryName={umkm.category?.name}
+                                                    alt={umkm.name}
+                                                    fill
+                                                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                                                />
                                                 {badge && (
                                                     <div
                                                         className={`absolute left-3 top-3 flex items-center gap-1 rounded px-2 py-1 text-xs font-semibold backdrop-blur-sm ${
@@ -395,8 +391,6 @@ export function UmkmList({ initialSearch, initialCategory }: UmkmListProps) {
                                                 <p className="mb-3 flex items-center gap-1 text-sm text-muted-foreground">
                                                     <MapPin size={16} />
                                                     {umkm.address ||
-                                                        umkm.destination
-                                                            ?.city ||
                                                         "Lokasi UMKM"}
                                                 </p>
                                                 <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-3">

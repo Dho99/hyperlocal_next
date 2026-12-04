@@ -15,6 +15,13 @@ const CATEGORY_STYLES: Record<string, { color: string; label: string }> = {
 
 const DEFAULT_COLOR = "#047857";
 
+export const MAP_ENTITY_COLORS = {
+    DESTINATION: "#F59E0B",
+    DESTINATION_SELECTED: "#B45309",
+    UMKM: "#047857",
+    ACCOMMODATION: "#7C3AED",
+} as const;
+
 export function getCategoryColor(category?: string): string {
     if (!category) return DEFAULT_COLOR;
     return CATEGORY_STYLES[category]?.color ?? DEFAULT_COLOR;

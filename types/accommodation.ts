@@ -21,7 +21,6 @@ export interface Accommodation {
     id: string;
     name: string;
     slug: string;
-    destinationId?: string | null;
     description: JsonValue;
     address: string | null;
     city: string | null;
@@ -53,13 +52,12 @@ export interface Accommodation {
 export interface AccommodationFormValues {
     name: string;
     slug: string;
-    destinationId?: string | null;
     description?: JsonValue;
     address?: string | null;
     city?: string | null;
     province?: string | null;
-    latitude?: number | null;
-    longitude?: number | null;
+    latitude: number;
+    longitude: number;
     phone?: string | null;
     website?: string | null;
     estimatedCost?: number | null;

@@ -111,10 +111,6 @@ async function main() {
         }
     }
 
-    const umkmNullDest = await prisma.umkm.count({ where: { destinationId: null } });
-    const umkmTotal = await prisma.umkm.count();
-    console.log(`\nUMKM tanpa destinasi terkait: ${umkmNullDest}/${umkmTotal} (link tak dikenal -> null, by design)`);
-
     const tot = Object.values(summary).reduce(
         (a, s) => ({ inserted: a.inserted + s.inserted, skipped: a.skipped + s.skipped, errors: a.errors + s.errors }),
         { inserted: 0, skipped: 0, errors: 0 },

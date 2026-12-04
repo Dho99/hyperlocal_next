@@ -10,7 +10,7 @@ export interface Category {
 
 export interface CategoryFormValues {
     name: string;
-    slug: string;
+    slug?: string;
     description?: string;
     type?: CategoryType;
 }

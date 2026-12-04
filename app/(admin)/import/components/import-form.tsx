@@ -18,6 +18,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import {
     Table,
     TableBody,
@@ -66,7 +67,6 @@ const COLUMNS: Record<
         { key: "longitude", label: "Longitude", placeholder: "108,221179" },
         { key: "categoryName", label: "Kategori" },
         { key: "coverageAreaName", label: "Wilayah Cakupan" },
-        { key: "destinationName", label: "Destinasi Terkait" },
         { key: "description", label: "Deskripsi" },
     ],
     accommodation: [
@@ -551,67 +551,48 @@ export function ImportForm() {
                                                                 >
                                                                     {column.key ===
                                                                     "categoryName" ? (
-                                                                        <select
-                                                                            value={
-                                                                                currentValue
-                                                                            }
-                                                                            onChange={(event) =>
+                                                                        <Combobox
+                                                                            value={currentValue}
+                                                                            onValueChange={(value) =>
                                                                                 updateCell(
                                                                                     type,
                                                                                     row.rowNum,
                                                                                     column.key,
-                                                                                    event
-                                                                                        .target
-                                                                                        .value,
+                                                                                    value,
                                                                                 )
                                                                             }
-                                                                            className={`h-8 w-full min-w-[160px] rounded-md border bg-background px-2 text-xs ${
-                                                                                fieldErrors.length >
-                                                                                0
-                                                                                    ? "border-destructive"
-                                                                                    : "border-input"
-                                                                            }`}
-                                                                        >
-                                                                            <option value="">
-                                                                                Pilih kategori
-                                                                            </option>
-                                                                            {state
-                                                                                .preview
-                                                                                ?.categories.map(
-                                                                                    (
-                                                                                        category,
-                                                                                    ) => (
-                                                                                        <option
-                                                                                            key={
-                                                                                                category
-                                                                                            }
-                                                                                            value={
-                                                                                                category
-                                                                                            }
-                                                                                        >
-                                                                                            {
-                                                                                                category
-                                                                                            }
-                                                                                        </option>
-                                                                                    ),
-                                                                                )}
-                                                                            {currentValue &&
+                                                                            options={[
+                                                                                {
+                                                                                    value: "",
+                                                                                    label: "Pilih kategori",
+                                                                                },
+                                                                                ...(state.preview?.categories ?? []).map(
+                                                                                    (category) => ({
+                                                                                        value: category,
+                                                                                        label: category,
+                                                                                    }),
+                                                                                ),
+                                                                                ...(currentValue &&
                                                                                 !state.preview?.categories.includes(
                                                                                     currentValue,
-                                                                                ) && (
-                                                                                    <option
-                                                                                        value={
-                                                                                            currentValue
-                                                                                        }
-                                                                                    >
-                                                                                        {
-                                                                                            currentValue
-                                                                                        }{" "}
-                                                                                        (tidak
-                                                                                        ditemukan)
-                                                                                    </option>
-                                                                                )}
-                                                                        </select>
+                                                                                )
+                                                                                    ? [
+                                                                                          {
+                                                                                              value: currentValue,
+                                                                                              label: `${currentValue} (tidak ditemukan)`,
+                                                                                          },
+                                                                                      ]
+                                                                                    : []),
+                                                                            ]}
+                                                                            placeholder="Pilih kategori"
+                                                                            searchPlaceholder="Cari kategori..."
+                                                                            ariaLabel="Kategori baris import"
+                                                                            className={`h-8 min-w-[160px] text-xs ${
+                                                                                fieldErrors.length > 0
+                                                                                    ? "border-destructive"
+                                                                                    : ""
+                                                                            }`}
+                                                                        />
                                                                     ) : (
                                                                         <Input
                                                                             value={

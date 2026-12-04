@@ -11,13 +11,24 @@ export async function getAccommodation(id: string) {
     return response.data.data;
 }
 
-export async function createAccommodation(payload: AccommodationFormValues) {
-    const response = await api.post("/accommodations", payload);
+export async function createAccommodation(
+    payload: AccommodationFormValues,
+    options?: { draft?: boolean },
+) {
+    const response = await api.post("/accommodations", payload, {
+        params: options?.draft ? { draft: true } : undefined,
+    });
     return response.data.data;
 }
 
-export async function updateAccommodation(id: string, payload: AccommodationFormValues) {
-    const response = await api.patch(`/accommodations/${id}`, payload);
+export async function updateAccommodation(
+    id: string,
+    payload: AccommodationFormValues,
+    options?: { draft?: boolean },
+) {
+    const response = await api.patch(`/accommodations/${id}`, payload, {
+        params: options?.draft ? { draft: true } : undefined,
+    });
     return response.data.data;
 }
 

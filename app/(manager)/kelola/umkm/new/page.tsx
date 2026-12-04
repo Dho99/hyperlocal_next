@@ -23,7 +23,7 @@ export default async function NewManagerUmkmPage() {
                     Tambah UMKM
                 </h1>
                 <p className="text-sm text-muted-foreground">
-                    UMKM baru akan berstatus menunggu validasi admin.
+                    UMKM baru akan berstatus menunggu validasi.
                 </p>
             </div>
             <UmkmForm

@@ -1,10 +1,9 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
 import { getErrorMessage } from "@/lib/api-error";
 import { umkmCertificationSchema } from "@/lib/validations/umkm.schema";
 import { syncUmkmCertification } from "@/lib/services/umkm-service";
+import { requireManager } from "@/lib/auth-guard";
 
 const VALID_STATUSES = ["APPROVED", "REJECTED", "REVISION"];
 
@@ -15,11 +14,9 @@ export async function PATCH(
     try {
         const { id } = await params;
 
-        const session = await auth.api.getSession({
-            headers: await headers(),
-        });
+        const session = await requireManager();
 
-        if (!session || session.user.role !== "admin") {
+        if (!session) {
             return NextResponse.json(
                 { success: false, message: "Unauthorized" },
                 { status: 401 },
@@ -31,6 +28,17 @@ export async function PATCH(
             return NextResponse.json(
                 { success: false, message: "UMKM tidak ditemukan" },
                 { status: 404 },
+            );
+        }
+
+        if (
+            session.user.role !== "admin" &&
+            (session.user.managerType !== "UMKM" ||
+                existing.managerId !== session.user.id)
+        ) {
+            return NextResponse.json(
+                { success: false, message: "Forbidden" },
+                { status: 403 },
             );
         }
 

@@ -11,13 +11,24 @@ export async function getUmkm(id: string) {
   return response.data.data;
 }
 
-export async function createUmkm(payload: UmkmFormValues) {
-  const response = await api.post("/umkms", payload);
+export async function createUmkm(
+  payload: UmkmFormValues,
+  options?: { draft?: boolean },
+) {
+  const response = await api.post("/umkms", payload, {
+    params: options?.draft ? { draft: true } : undefined,
+  });
   return response.data.data;
 }
 
-export async function updateUmkm(id: string, payload: UmkmFormValues) {
-  const response = await api.patch(`/umkms/${id}`, payload);
+export async function updateUmkm(
+  id: string,
+  payload: UmkmFormValues,
+  options?: { draft?: boolean },
+) {
+  const response = await api.patch(`/umkms/${id}`, payload, {
+    params: options?.draft ? { draft: true } : undefined,
+  });
   return response.data.data;
 }
 

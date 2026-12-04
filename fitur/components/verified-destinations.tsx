@@ -1,13 +1,13 @@
 "use client";
 
 import { motion } from "framer-motion";
-import Image from "next/image";
 import Link from "next/link";
-import { MapPin, ShieldCheck } from "lucide-react";
+import { MapPin } from "lucide-react";
 import type { DestinationCard } from "@/fitur/data/utils";
 import { SectionHeading } from "@/components/public/home/section-heading";
 import { HalalBadge } from "@/components/ui/halal-badge";
 import { PhotoAttribution } from "@/components/ui/photo-attribution";
+import { EntityImage } from "@/components/ui/entity-image";
 
 interface VerifiedDestinationsProps {
     items: DestinationCard[];
@@ -62,19 +62,15 @@ export function VerifiedDestinations({ items }: VerifiedDestinationsProps) {
                                 }
                             />
                             <div className="relative aspect-[16/9] bg-muted rounded-t-2xl overflow-hidden">
-                                {destination.imageUrl ? (
-                                    <Image
-                                        alt={destination.name}
-                                        className="object-cover"
-                                        fill
-                                        sizes="(min-width: 1024px) 33vw, 100vw"
-                                        src={destination.imageUrl}
-                                    />
-                                ) : (
-                                    <div className="flex h-full items-center justify-center text-accent rounded-t-2xl overflow-hidden">
-                                        <ShieldCheck className="size-12" />
-                                    </div>
-                                )}
+                                <EntityImage
+                                    src={destination.imageUrl}
+                                    type="destination"
+                                    categoryName={destination.category}
+                                    alt={destination.name}
+                                    fill
+                                    className="object-cover"
+                                    sizes="(min-width: 1024px) 33vw, 100vw"
+                                />
                             </div>
                             <div className="p-5">
                                 <h3 className="line-clamp-2 font-heading text-xl font-bold text-foreground">

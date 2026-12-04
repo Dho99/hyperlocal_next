@@ -6,7 +6,7 @@ import {
     createUmkm,
     getPaginatedUmkms,
 } from "@/lib/services/umkm-service";
-import { umkmSchema } from "@/lib/validations/umkm.schema";
+import { umkmDraftSchema, umkmSchema } from "@/lib/validations/umkm.schema";
 import { prisma } from "@/lib/prisma";
 import { getErrorMessage } from "@/lib/api-error";
 
@@ -20,7 +20,6 @@ export async function GET(request: Request) {
             searchParams.has("cursor") ||
             searchParams.has("category") ||
             searchParams.has("categoryId") ||
-            searchParams.has("destinationId") ||
             searchParams.has("areaId") ||
             searchParams.has("search") ||
             searchParams.has("scope") ||
@@ -34,8 +33,6 @@ export async function GET(request: Request) {
             const cursor = searchParams.get("cursor") || undefined;
             const categoryId = searchParams.get("categoryId") || undefined;
             const categorySlug = searchParams.get("category") || undefined;
-            const destinationId =
-                searchParams.get("destinationId") || undefined;
             const areaId = searchParams.get("areaId") || undefined;
             const search = searchParams.get("search") || undefined;
             const scope =
@@ -58,7 +55,6 @@ export async function GET(request: Request) {
                 cursor,
                 categoryId,
                 categorySlug,
-                destinationId,
                 areaId,
                 search,
                 scope,
@@ -105,8 +101,10 @@ export async function POST(request: Request) {
             );
         }
 
+        const draft =
+            new URL(request.url).searchParams.get("draft") === "true";
         const body = await request.json();
-        const validated = umkmSchema.safeParse(body);
+        const validated = (draft ? umkmDraftSchema : umkmSchema).safeParse(body);
 
         if (!validated.success) {
             return NextResponse.json(
@@ -130,13 +128,16 @@ export async function POST(request: Request) {
             }
         }
 
-        const umkm = await createUmkm(validated.data);
+        const umkm = await createUmkm(
+            validated.data as Parameters<typeof createUmkm>[0],
+            { draft },
+        );
         if (isUmkmManager) {
             await prisma.umkm.update({
                 where: { id: umkm.id },
                 data: {
                     managerId: session.user.id,
-                    validationStatus: "PENDING",
+                    validationStatus: draft ? "DRAFT" : "PENDING",
                 },
             });
         }

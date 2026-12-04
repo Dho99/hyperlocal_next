@@ -1,7 +1,9 @@
 import { z } from "@/lib/zod";
 import { FACILITY_TYPES } from "@/lib/config/halal-readiness";
+import { FACILITY_SCOPES } from "@/lib/config/facility-scopes";
 
 export const facilitySchema = z.object({
+    scope: z.enum(FACILITY_SCOPES).default("DESTINATION"),
     name: z.string().min(3, "Nama fasilitas minimal 3 karakter"),
     description: z.string().optional().nullable(),
     facilityType: z.enum(FACILITY_TYPES).optional().nullable(),

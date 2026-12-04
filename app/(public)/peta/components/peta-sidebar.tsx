@@ -5,16 +5,10 @@ import type { Destination } from "@/types/destination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Combobox } from "@/components/ui/combobox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { RichTextRenderer } from "@/components/editor/rich-text-renderer";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import {
     getCategoryColor,
     getAllCategoryNames,
@@ -284,24 +278,23 @@ export default function PetaSidebar({
                 {coverageAreas.length > 0 && (
                     <div className="flex items-center gap-2 ">
                         <Globe className="size-4 shrink-0 text-muted-foreground" />
-                        <Select
+                        <Combobox
                             value={selectedAreaId ?? "all"}
-                            onValueChange={(v) =>
-                                onAreaChange(v === "all" ? null : v)
+                            onValueChange={(value) =>
+                                onAreaChange(value === "all" ? null : value)
                             }
-                        >
-                            <SelectTrigger className="h-8 text-xs">
-                                <SelectValue placeholder="Semua Area" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">Semua Area</SelectItem>
-                                {coverageAreas.map((area) => (
-                                    <SelectItem key={area.id} value={area.id}>
-                                        {area.name}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                            options={[
+                                { value: "all", label: "Semua Area" },
+                                ...coverageAreas.map((area) => ({
+                                    value: area.id,
+                                    label: area.name,
+                                })),
+                            ]}
+                            placeholder="Semua Area"
+                            searchPlaceholder="Cari area..."
+                            ariaLabel="Filter area cakupan"
+                            className="h-8 text-xs"
+                        />
                     </div>
                 )}
 
@@ -312,12 +305,12 @@ export default function PetaSidebar({
                                 ? "Meminta akses lokasi..."
                                 : locationDenied
                                   ? "Akses lokasi ditolak."
-                                  : "Lokasi belum aktif."}
+                                  : "Semua destinasi ditampilkan."}
                         </p>
                         <p className="mt-1">
                             {locationDenied
-                                ? "Aktifkan izin lokasi di browser, lalu coba lagi untuk melihat destinasi di sekitar."
-                                : "Aktifkan lokasi untuk mencari destinasi berdasarkan radius."}
+                                ? "Aktifkan izin lokasi di browser, lalu coba lagi untuk memfilter destinasi berdasarkan radius."
+                                : "Aktifkan lokasi untuk memfilter destinasi berdasarkan radius dari posisi Anda."}
                         </p>
                         {!locating && (
                             <Button
@@ -427,7 +420,7 @@ export default function PetaSidebar({
                     ? "Mencari lokasi..."
                     : userLocation
                       ? `${filteredDestinations.length} destinasi dalam radius ${radius} km`
-                      : "Lokasi belum aktif"}
+                      : `${filteredDestinations.length} destinasi`}
             </div>
 
             <ScrollArea className="flex-1 min-h-0">
@@ -435,9 +428,9 @@ export default function PetaSidebar({
                     {filteredDestinations.length === 0 && (
                         <div className="flex flex-col items-center justify-center px-6 py-12 text-center text-sm text-muted-foreground">
                             <MapPin className="mb-2 size-8 opacity-40" />
-                            {!userLocation
-                                ? "Aktifkan lokasi untuk menampilkan destinasi di sekitar Anda."
-                                : `Tidak ada destinasi dalam radius ${radius} km. Coba perbesar radius atau ubah kategori.`}
+                            {userLocation
+                                ? `Tidak ada destinasi dalam radius ${radius} km. Coba perbesar radius atau ubah kategori.`
+                                : "Tidak ada destinasi ditemukan."}
                         </div>
                     )}
                     {filteredDestinations.map((d) => {

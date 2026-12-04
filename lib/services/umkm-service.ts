@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { displayRatingMetrics } from "@/lib/utils/rating-display";
+import { makeUniqueSlug, slugifyName } from "@/lib/utils/slug";
 import type { Prisma } from "@/lib/generated/prisma";
-import type { Destination } from "@/types/destination";
 import type {
     HalalCertification,
     Umkm,
@@ -102,12 +102,6 @@ function serializeUmkm(raw: unknown): Umkm {
     const umkm = raw as Umkm & {
         latitude: unknown | null;
         longitude: unknown | null;
-        destination:
-            | (Destination & {
-                  latitude: unknown | null;
-                  longitude: unknown | null;
-              })
-            | null;
         certifications?: Array<Record<string, unknown>>;
         umkmHalalFacilities?: UmkmHalalFacility[];
     };
@@ -119,20 +113,6 @@ function serializeUmkm(raw: unknown): Umkm {
         createdAt: umkm.createdAt,
         updatedAt: umkm.updatedAt,
         facilities: umkm.umkmHalalFacilities ?? [],
-        destination: umkm.destination
-              ? {
-                  ...umkm.destination,
-                  ...displayRatingMetrics(umkm.destination),
-                  latitude: umkm.destination.latitude
-                      ? Number(umkm.destination.latitude)
-                      : null,
-                  longitude: umkm.destination.longitude
-                      ? Number(umkm.destination.longitude)
-                      : null,
-                  createdAt: umkm.destination.createdAt,
-                  updatedAt: umkm.destination.updatedAt,
-              }
-            : null,
         certifications: umkm.certifications?.map(
             (cert: HalalCertification) => ({
                 ...cert,
@@ -155,7 +135,6 @@ export async function getPaginatedUmkms(
     params: CursorPaginationParams & {
         categoryId?: string;
         categorySlug?: string;
-        destinationId?: string;
         search?: string;
         areaId?: string;
         scope?: "admin" | "public";
@@ -182,13 +161,18 @@ export async function getPaginatedUmkms(
                 andConditions.push({ OR: scopeOr });
             }
 
+            if (params.scope === "public") {
+                andConditions.push({ validationStatus: { not: "DRAFT" } });
+            }
+
             if (params.search) {
                 andConditions.push({
                     OR: [
                         { name: { contains: params.search, mode: "insensitive" } },
                         {
-                            destination: {
-                                name: { contains: params.search, mode: "insensitive" },
+                            address: {
+                                contains: params.search,
+                                mode: "insensitive",
                             },
                         },
                     ],
@@ -242,9 +226,6 @@ export async function getPaginatedUmkms(
                         category: { slug: params.categorySlug },
                     }),
                     ...(params.areaId && { coverageAreaId: params.areaId }),
-                    ...(params.destinationId && {
-                        destinationId: params.destinationId,
-                    }),
                     ...(validationStatuses && {
                         validationStatus: { in: validationStatuses },
                     }),
@@ -253,7 +234,6 @@ export async function getPaginatedUmkms(
                 },
                 include: {
                     category: true,
-                    destination: true,
                     images: true,
                     certifications: {
                         orderBy: { createdAt: "asc" },
@@ -276,6 +256,7 @@ export async function getUmkms(scope?: "admin" | "public") {
     const umkms = await prisma.umkm.findMany({
         where: {
             ...(scope === "public" && {
+                validationStatus: { not: "DRAFT" },
                 OR: [
                     { coverageAreaId: null },
                     { coverageArea: { isActive: true } },
@@ -284,7 +265,6 @@ export async function getUmkms(scope?: "admin" | "public") {
         },
         include: {
             category: true,
-            destination: true,
             images: true,
             certifications: {
                 orderBy: { createdAt: "asc" },
@@ -304,6 +284,7 @@ export async function getUmkm(id: string, scope?: "admin" | "public") {
         where: {
             id,
             ...(scope === "public" && {
+                validationStatus: { not: "DRAFT" },
                 OR: [
                     { coverageAreaId: null },
                     { coverageArea: { isActive: true } },
@@ -312,7 +293,6 @@ export async function getUmkm(id: string, scope?: "admin" | "public") {
         },
         include: {
             category: true,
-            destination: true,
             images: true,
             umkmHalalFacilities: {
                 include: { facility: true },
@@ -333,15 +313,30 @@ export async function getUmkm(id: string, scope?: "admin" | "public") {
     return umkm ? serializeUmkm(umkm) : null;
 }
 
-export async function createUmkm(values: UmkmFormValues) {
+export async function createUmkm(
+    values: UmkmFormValues,
+    options?: { draft?: boolean },
+) {
+    const draft = options?.draft === true;
     const { images, certification, facilityIds, ...data } = values;
+    delete data.slug;
     await validateUmkmCategory(data.categoryId);
+    const existingSlugs = await prisma.umkm.findMany({ select: { slug: true } });
+    const slug = makeUniqueSlug(
+        slugifyName(data.name),
+        new Set(existingSlugs.map((item) => item.slug)),
+    );
 
     let halalScore = 0;
     if (facilityIds && facilityIds.length > 0) {
         const masterFacilities = await prisma.halalFacility.findMany({
-            where: { id: { in: facilityIds } },
+            where: { id: { in: facilityIds }, scope: "UMKM" },
         });
+        if (masterFacilities.length !== new Set(facilityIds).size) {
+            throw new Error(
+                "Fasilitas yang dipilih bukan fasilitas UMKM yang valid",
+            );
+        }
         const facilityWeights = masterFacilities.map((mf) => ({
             facilityType: mf.facilityType,
             weight: mf.weight ?? 0,
@@ -352,6 +347,8 @@ export async function createUmkm(values: UmkmFormValues) {
     const umkm = await prisma.umkm.create({
         data: {
             ...data,
+            slug,
+            validationStatus: draft ? "DRAFT" : "PENDING",
             images: images
                 ? {
                       create: images.map((img, idx) => ({
@@ -383,7 +380,6 @@ export async function createUmkm(values: UmkmFormValues) {
         },
         include: {
             category: true,
-            destination: true,
             images: true,
             umkmHalalFacilities: {
                 include: { facility: true },
@@ -398,9 +394,26 @@ export async function createUmkm(values: UmkmFormValues) {
     return serializeUmkm(umkm);
 }
 
-export async function updateUmkm(id: string, values: UmkmFormValues) {
+export async function updateUmkm(
+    id: string,
+    values: UmkmFormValues,
+    options?: { draft?: boolean },
+) {
+    const draft = options?.draft === true;
     const { images, certification, facilityIds, ...data } = values;
+    delete data.slug;
     await validateUmkmCategory(data.categoryId);
+
+    if (facilityIds && facilityIds.length > 0) {
+        const validCount = await prisma.halalFacility.count({
+            where: { id: { in: facilityIds }, scope: "UMKM" },
+        });
+        if (validCount !== new Set(facilityIds).size) {
+            throw new Error(
+                "Fasilitas yang dipilih bukan fasilitas UMKM yang valid",
+            );
+        }
+    }
 
     const umkm = await prisma.$transaction(async (tx) => {
         // Delete old images if new ones are provided
@@ -440,6 +453,7 @@ export async function updateUmkm(id: string, values: UmkmFormValues) {
             where: { id },
             data: {
                 ...data,
+                validationStatus: draft ? "DRAFT" : "PENDING",
                 images: images
                     ? {
                           create: images.map((img, idx) => ({
@@ -452,7 +466,6 @@ export async function updateUmkm(id: string, values: UmkmFormValues) {
             },
             include: {
                 category: true,
-                destination: true,
                 images: true,
                 umkmHalalFacilities: {
                     include: { facility: true },
@@ -502,6 +515,7 @@ export async function getUmkmDetail(idOrSlug: string, scope?: "admin" | "public"
         where: {
             ...(isUuid ? { id: idOrSlug } : { slug: idOrSlug }),
             ...(scope === "public" && {
+                validationStatus: { not: "DRAFT" },
                 OR: [
                     { coverageAreaId: null },
                     { coverageArea: { isActive: true } },
@@ -510,16 +524,12 @@ export async function getUmkmDetail(idOrSlug: string, scope?: "admin" | "public"
         },
         include: {
             category: true,
-            destination: {
+            images: true,
+            umkmHalalFacilities: {
                 include: {
-                    destinationHalalFacilities: {
-                        include: {
-                            facility: true,
-                        },
-                    },
+                    facility: true,
                 },
             },
-            images: true,
             certifications: {
                 orderBy: { createdAt: "asc" },
                 include: {
@@ -546,11 +556,11 @@ export async function getUmkmDetail(idOrSlug: string, scope?: "admin" | "public"
     if (!umkm) return null;
 
     const facilities: FacilityInfo[] =
-        umkm.destination?.destinationHalalFacilities?.map((dhf) => ({
-            id: dhf.facility.id,
-            name: dhf.facility.name,
-            instanceName: dhf.name,
-            type: dhf.facility.facilityType,
+        umkm.umkmHalalFacilities?.map((row) => ({
+            id: row.facility.id,
+            name: row.facility.name,
+            instanceName: row.name,
+            type: row.facility.facilityType,
         })) || [];
 
     const reviews: PublicReview[] = umkm.reviews.map((r) => ({

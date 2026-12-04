@@ -26,6 +26,7 @@ import {
     MapPin,
     ImageIcon,
     ChevronDown,
+    RefreshCw,
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
@@ -360,7 +361,9 @@ export function DestinationValidationForm({
         setCategoryScores((prev) => ({ ...prev, [facilityType]: num }));
     };
 
-    const handleSubmit = async (status: "APPROVED" | "REJECTED") => {
+    const handleSubmit = async (
+        status: "PENDING" | "APPROVED" | "REJECTED",
+    ) => {
         if (
             status === "APPROVED" &&
             categories.length > 0 &&
@@ -395,7 +398,11 @@ export function DestinationValidationForm({
 
             if (data.success) {
                 toast.success(data.message);
-                router.push("/validasi/destinasi");
+                router.push(
+                    window.location.pathname.startsWith("/kelola")
+                        ? "/kelola/destinasi"
+                        : "/validasi/destinasi",
+                );
                 router.refresh();
             } else {
                 toast.error(data.message || "Gagal memproses validasi");
@@ -832,6 +839,19 @@ export function DestinationValidationForm({
                                     </>
                                 )}
                             </Badge>
+                        )}
+
+                        {currentStatus !== "PENDING" && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                className="w-full h-11 font-bold gap-2"
+                                onClick={() => handleSubmit("PENDING")}
+                                disabled={isSubmitting}
+                            >
+                                <RefreshCw className="h-4 w-4" />
+                                Batalkan Validasi
+                            </Button>
                         )}
 
                         <div className="flex items-start gap-3 p-3 rounded-lg bg-yellow-50/50 border border-yellow-200">

@@ -10,13 +10,7 @@ import {
     FormLabel,
     FormMessage,
 } from "@/components/ui/form";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { MapPicker } from "@/components/maps";
 import { MultiImageDropzone } from "@/components/ui/multi-image-dropzone";
@@ -128,35 +122,19 @@ export function FacilityItemCard({
                     render={({ field }) => (
                         <FormItem>
                             <FormLabel>Fasilitas</FormLabel>
-                            <Select
+                            <Combobox
                                 onValueChange={field.onChange}
                                 value={field.value}
-                            >
-                                <FormControl>
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Pilih fasilitas" />
-                                    </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                    {masterFacilities.map((facility) => (
-                                        <SelectItem
-                                            key={facility.id}
-                                            value={facility.id}
-                                        >
-                                            {facility.name}
-                                            {facility.facilityType && (
-                                                <span className="text-muted-foreground ml-2 text-[10px]">
-                                                    (
-                                                    {FACILITY_LABELS[
-                                                        facility.facilityType as keyof typeof FACILITY_LABELS
-                                                    ] || facility.facilityType}
-                                                    )
-                                                </span>
-                                            )}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
+                                options={masterFacilities.map((facility) => ({
+                                    value: facility.id,
+                                    label: facility.facilityType
+                                        ? `${facility.name} (${FACILITY_LABELS[facility.facilityType as keyof typeof FACILITY_LABELS] || facility.facilityType})`
+                                        : facility.name,
+                                }))}
+                                placeholder="Pilih fasilitas"
+                                searchPlaceholder="Cari fasilitas..."
+                                ariaLabel="Fasilitas destinasi"
+                            />
                             <FormMessage />
                         </FormItem>
                     )}

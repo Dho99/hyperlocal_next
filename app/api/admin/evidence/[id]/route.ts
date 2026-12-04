@@ -1,28 +1,44 @@
 import { NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { prisma } from "@/lib/prisma";
+import {
+    canManageDestination,
+    requireManager,
+} from "@/lib/auth-guard";
 import { aceshEvidenceUpdateSchema } from "@/lib/validations/acesh.schema";
 import { calculateAndSaveAssessment } from "@/lib/services/acesh/assessment-recalculation-service";
 import { getErrorMessage } from "@/lib/api-error";
-
-async function requireAdmin() {
-    const session = await auth.api.getSession({ headers: await headers() });
-    if (!session || session.user.role !== "admin") return null;
-    return session;
-}
 
 export async function PATCH(
     request: Request,
     { params }: { params: Promise<{ id: string }> },
 ) {
     try {
-        const session = await requireAdmin();
+        const session = await requireManager();
         if (!session) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
 
         const { id } = await params;
+        const existing = await prisma.aceshEvidenceRecord.findUnique({
+            where: { id },
+            select: {
+                id: true,
+                destination: { select: { managerId: true } },
+            },
+        });
+        if (!existing) {
+            return NextResponse.json(
+                { error: "Evidence tidak ditemukan" },
+                { status: 404 },
+            );
+        }
+        if (!canManageDestination(session, existing.destination)) {
+            return NextResponse.json(
+                { error: "Forbidden" },
+                { status: 403 },
+            );
+        }
+
         const body = await request.json();
         const validated = aceshEvidenceUpdateSchema.safeParse(body);
 
@@ -63,7 +79,7 @@ export async function DELETE(
     { params }: { params: Promise<{ id: string }> },
 ) {
     try {
-        const session = await requireAdmin();
+        const session = await requireManager();
         if (!session) {
             return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         }
@@ -72,12 +88,21 @@ export async function DELETE(
 
         const existing = await prisma.aceshEvidenceRecord.findUnique({
             where: { id },
-            select: { destinationId: true },
+            select: {
+                destinationId: true,
+                destination: { select: { managerId: true } },
+            },
         });
         if (!existing) {
             return NextResponse.json(
                 { error: "Evidence tidak ditemukan" },
                 { status: 404 },
+            );
+        }
+        if (!canManageDestination(session, existing.destination)) {
+            return NextResponse.json(
+                { error: "Forbidden" },
+                { status: 403 },
             );
         }
 

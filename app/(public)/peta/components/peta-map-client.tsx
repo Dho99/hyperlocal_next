@@ -20,7 +20,11 @@ import {
     type BoundsLiteral,
 } from "@/lib/maps/coverage-bounds";
 import { useActiveCoverageAreas } from "@/hooks/use-active-coverage-areas";
-import { getCategoryColor, createPinSvg } from "@/lib/config/map-categories";
+import {
+    createPinSvg,
+    MAP_ENTITY_COLORS,
+} from "@/lib/config/map-categories";
+import { haversineDistance } from "@/lib/utils/haversine-distance";
 import type {
     Destination,
     DestinationHalalFacility,
@@ -218,26 +222,21 @@ export default function PetaMapClient() {
     }, [handleLocateMe]);
 
     useEffect(() => {
-        const origin = userLocation;
-        if (!origin) return;
-        const originLatitude = origin.lat;
-        const originLongitude = origin.lng;
-
         let cancelled = false;
-        async function fetchNearbyDestinations() {
+        async function fetchMapDestinations() {
             setLoading(true);
             try {
-                const params = new URLSearchParams({
-                    lat: String(originLatitude),
-                    lng: String(originLongitude),
-                });
+                const params = new URLSearchParams();
                 if (activeAreaId) params.set("areaId", activeAreaId);
 
-                const res = await fetch(`/api/destinations/nearby?${params}`);
+                const query = params.toString();
+                const res = await fetch(
+                    `/api/destinations/nearby${query ? `?${query}` : ""}`,
+                );
                 const json = await res.json();
                 if (!res.ok) {
                     throw new Error(
-                        json.error ?? "Gagal memuat destinasi sekitar",
+                        json.error ?? "Gagal memuat destinasi",
                     );
                 }
 
@@ -248,29 +247,35 @@ export default function PetaMapClient() {
             } catch {
                 if (!cancelled) {
                     setDestinations([]);
-                    toast.error("Gagal memuat destinasi sekitar");
+                    toast.error("Gagal memuat destinasi");
                 }
             } finally {
                 if (!cancelled) setLoading(false);
             }
         }
 
-        void fetchNearbyDestinations();
+        void fetchMapDestinations();
         return () => {
             cancelled = true;
         };
-    }, [userLocation, activeAreaId]);
+    }, [activeAreaId]);
 
     const filteredDestinations = useMemo(() => {
-        if (!userLocation) return [];
-
         let result = destinations.filter(
-            (d) =>
-                d.latitude != null &&
-                d.longitude != null &&
-                d.distanceKm != null &&
-                d.distanceKm <= radius,
+            (d) => d.latitude != null && d.longitude != null,
         );
+
+        if (userLocation) {
+            result = result.filter(
+                (d) =>
+                    haversineDistance(
+                        userLocation.lat,
+                        userLocation.lng,
+                        Number(d.latitude),
+                        Number(d.longitude),
+                    ) <= radius,
+            );
+        }
 
         if (searchQuery) {
             const q = searchQuery.toLowerCase();
@@ -281,10 +286,71 @@ export default function PetaMapClient() {
             result = result.filter((d) => d.category?.name === activeCategory);
         }
 
-        return result.sort(
-            (a, b) => (a.distanceKm ?? 0) - (b.distanceKm ?? 0),
-        );
+        if (userLocation) {
+            result = [...result].sort(
+                (a, b) =>
+                    haversineDistance(
+                        userLocation.lat,
+                        userLocation.lng,
+                        Number(a.latitude),
+                        Number(a.longitude),
+                    ) -
+                    haversineDistance(
+                        userLocation.lat,
+                        userLocation.lng,
+                        Number(b.latitude),
+                        Number(b.longitude),
+                    ),
+            );
+        }
+
+        return result;
     }, [destinations, userLocation, radius, searchQuery, activeCategory]);
+
+    const nearbyUmkms = useMemo(() => {
+        const map = new Map<
+            string,
+            { id: string; name: string; slug: string; latitude: number; longitude: number }
+        >();
+        for (const destination of filteredDestinations) {
+            for (const umkm of destination.umkms ?? []) {
+                if (umkm.latitude == null || umkm.longitude == null) continue;
+                map.set(umkm.id, {
+                    id: umkm.id,
+                    name: umkm.name,
+                    slug: umkm.slug,
+                    latitude: Number(umkm.latitude),
+                    longitude: Number(umkm.longitude),
+                });
+            }
+        }
+        return [...map.values()];
+    }, [filteredDestinations]);
+
+    const nearbyAccommodations = useMemo(() => {
+        const map = new Map<
+            string,
+            { id: string; name: string; slug: string; latitude: number; longitude: number }
+        >();
+        for (const destination of filteredDestinations) {
+            for (const accommodation of destination.accommodations ?? []) {
+                if (
+                    accommodation.latitude == null ||
+                    accommodation.longitude == null
+                ) {
+                    continue;
+                }
+                map.set(accommodation.id, {
+                    id: accommodation.id,
+                    name: accommodation.name,
+                    slug: accommodation.slug,
+                    latitude: Number(accommodation.latitude),
+                    longitude: Number(accommodation.longitude),
+                });
+            }
+        }
+        return [...map.values()];
+    }, [filteredDestinations]);
 
     const mapCenter: [number, number] = userLocation
         ? [userLocation.lat, userLocation.lng]
@@ -484,10 +550,11 @@ export default function PetaMapClient() {
                     {filteredDestinations.map((d) => {
                         if (d.latitude == null || d.longitude == null)
                             return null;
-                        const color = getCategoryColor(d.category?.name);
                         const icon = L.divIcon({
                             className: "",
-                            html: createPinSvg(color),
+                            html: createPinSvg(
+                                MAP_ENTITY_COLORS.DESTINATION,
+                            ),
                             iconSize: [28, 42],
                             iconAnchor: [14, 42],
                             popupAnchor: [0, -44],
@@ -501,7 +568,9 @@ export default function PetaMapClient() {
                                     isSelected
                                         ? L.divIcon({
                                               className: "",
-                                              html: createPinSvg("#047857"),
+                                              html: createPinSvg(
+                                                  MAP_ENTITY_COLORS.DESTINATION_SELECTED,
+                                              ),
                                               iconSize: [36, 54],
                                               iconAnchor: [18, 54],
                                               popupAnchor: [0, -56],
@@ -521,16 +590,86 @@ export default function PetaMapClient() {
                                         <p className="m-0 text-sm font-bold text-foreground">
                                             {d.name}
                                         </p>
-                                        {d.category?.name && (
-                                            <p className="m-0 mt-0.5 text-xs text-muted-foreground">
-                                                {d.category.name}
-                                            </p>
-                                        )}
+                                        <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                                            Destinasi
+                                            {d.category?.name
+                                                ? ` · ${d.category.name}`
+                                                : ""}
+                                        </p>
                                     </div>
                                 </Popup>
                             </Marker>
                         );
                     })}
+
+                    {nearbyUmkms.map((umkm) => (
+                        <Marker
+                            key={`map-umkm-${umkm.id}`}
+                            position={[umkm.latitude, umkm.longitude]}
+                            icon={L.divIcon({
+                                className: "",
+                                html: createPinSvg(
+                                    MAP_ENTITY_COLORS.UMKM,
+                                ),
+                                iconSize: [22, 34],
+                                iconAnchor: [11, 34],
+                                popupAnchor: [0, -36],
+                            })}
+                        >
+                            <Popup>
+                                <div className="p-1">
+                                    <p className="m-0 text-sm font-bold text-foreground">
+                                        {umkm.name}
+                                    </p>
+                                    <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                                        UMKM
+                                    </p>
+                                    <a
+                                        href={`/umkm/${umkm.slug}`}
+                                        className="mt-1 inline-block text-xs font-semibold text-emerald-700"
+                                    >
+                                        Lihat UMKM
+                                    </a>
+                                </div>
+                            </Popup>
+                        </Marker>
+                    ))}
+
+                    {nearbyAccommodations.map((accommodation) => (
+                        <Marker
+                            key={`map-accommodation-${accommodation.id}`}
+                            position={[
+                                accommodation.latitude,
+                                accommodation.longitude,
+                            ]}
+                            icon={L.divIcon({
+                                className: "",
+                                html: createPinSvg(
+                                    MAP_ENTITY_COLORS.ACCOMMODATION,
+                                ),
+                                iconSize: [22, 34],
+                                iconAnchor: [11, 34],
+                                popupAnchor: [0, -36],
+                            })}
+                        >
+                            <Popup>
+                                <div className="p-1">
+                                    <p className="m-0 text-sm font-bold text-foreground">
+                                        {accommodation.name}
+                                    </p>
+                                    <p className="m-0 mt-0.5 text-xs text-muted-foreground">
+                                        Penginapan
+                                    </p>
+                                    <a
+                                        href={`/penginapan/${accommodation.slug}`}
+                                        className="mt-1 inline-block text-xs font-semibold text-violet-700"
+                                    >
+                                        Lihat Penginapan
+                                    </a>
+                                </div>
+                            </Popup>
+                        </Marker>
+                    ))}
 
                     {selectedDestination &&
                         selectedDestination.latitude != null &&
@@ -598,6 +737,41 @@ export default function PetaMapClient() {
                             });
                         })()}
                 </MapContainer>
+
+                <div className="absolute bottom-4 left-4 z-[500] rounded-xl border border-border/70 bg-card/95 px-3 py-2 text-[11px] shadow-lg backdrop-blur-md">
+                    <p className="font-semibold text-foreground">Titik peta</p>
+                    <div className="mt-1 space-y-1 text-muted-foreground">
+                        <p>
+                            <span
+                                className="mr-1 inline-block size-2 rounded-full"
+                                style={{
+                                    backgroundColor: MAP_ENTITY_COLORS.UMKM,
+                                }}
+                            />
+                            UMKM {nearbyUmkms.length}
+                        </p>
+                        <p>
+                            <span
+                                className="mr-1 inline-block size-2 rounded-full"
+                                style={{
+                                    backgroundColor:
+                                        MAP_ENTITY_COLORS.ACCOMMODATION,
+                                }}
+                            />
+                            Penginapan {nearbyAccommodations.length}
+                        </p>
+                        <p>
+                            <span
+                                className="mr-1 inline-block size-2 rounded-full"
+                                style={{
+                                    backgroundColor:
+                                        MAP_ENTITY_COLORS.DESTINATION,
+                                }}
+                            />
+                            Destinasi {filteredDestinations.length}
+                        </p>
+                    </div>
+                </div>
 
                 {coverageAreas.length > 0 && (
                     <div className="absolute right-4 top-4 z-[500] max-w-[230px] rounded-xl border border-border/70 bg-card/95 p-3 text-xs shadow-lg backdrop-blur-md">

@@ -26,13 +26,7 @@ import {
     FormLabel,
     FormMessage,
 } from "@/components/ui/form";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
+import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -41,11 +35,16 @@ import { toast } from "sonner";
 import { useRouter } from "next/navigation";
 import type { Facility } from "@/types/fasilitas";
 import { FACILITY_TYPES, FACILITY_LABELS } from "@/lib/config/halal-readiness";
+import {
+    FACILITY_SCOPE_LABELS,
+    type FacilityScope,
+} from "@/lib/config/facility-scopes";
 
 interface FacilityDialogProps {
     open: boolean;
     onOpenChange: (open: boolean) => void;
     facility?: Facility | null;
+    scope?: FacilityScope;
     onSaved?: () => void;
 }
 
@@ -53,14 +52,17 @@ export function FacilityDialog({
     open,
     onOpenChange,
     facility,
+    scope = "DESTINATION",
     onSaved,
 }: FacilityDialogProps) {
     const router = useRouter();
     const [isLoading, setIsLoading] = useState(false);
+    const activeScope = facility?.scope ?? scope;
 
     const form = useForm<FacilityFormData>({
         resolver: zodResolver(facilitySchema) as unknown as Resolver<FacilityFormData>,
         defaultValues: {
+            scope: activeScope,
             name: "",
             description: "",
             facilityType: undefined,
@@ -73,6 +75,7 @@ export function FacilityDialog({
     useEffect(() => {
         if (facility) {
             form.reset({
+                scope: facility.scope,
                 name: facility.name,
                 description: facility.description || "",
                 facilityType: facility.facilityType as FacilityFormData["facilityType"],
@@ -82,6 +85,7 @@ export function FacilityDialog({
             });
         } else {
             form.reset({
+                scope,
                 name: "",
                 description: "",
                 facilityType: undefined,
@@ -90,7 +94,7 @@ export function FacilityDialog({
                 photoToleranceMeters: 100,
             });
         }
-    }, [facility, form, open]);
+    }, [facility, form, open, scope]);
 
     async function onSubmit(data: FacilityFormData) {
         setIsLoading(true);
@@ -133,6 +137,12 @@ export function FacilityDialog({
                         onSubmit={form.handleSubmit(onSubmit)}
                         className="space-y-4 pt-4"
                     >
+                        <p className="text-xs text-muted-foreground">
+                            Katalog fasilitas:{" "}
+                            <span className="font-semibold text-foreground">
+                                {FACILITY_SCOPE_LABELS[activeScope]}
+                            </span>
+                        </p>
                         <FormField
                             control={form.control}
                             name="name"
@@ -156,26 +166,17 @@ export function FacilityDialog({
                             render={({ field }) => (
                                 <FormItem>
                                     <FormLabel>Tipe Fasilitas</FormLabel>
-                                    <Select
+                                    <Combobox
                                         onValueChange={field.onChange}
-                                        value={field.value ?? undefined}
-                                    >
-                                        <FormControl>
-                                            <SelectTrigger>
-                                                <SelectValue placeholder="Pilih tipe fasilitas" />
-                                            </SelectTrigger>
-                                        </FormControl>
-                                        <SelectContent>
-                                            {FACILITY_TYPES.map((type) => (
-                                                <SelectItem
-                                                    key={type}
-                                                    value={type}
-                                                >
-                                                    {FACILITY_LABELS[type]}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
+                                        value={field.value ?? ""}
+                                        options={FACILITY_TYPES.map((type) => ({
+                                            value: type,
+                                            label: FACILITY_LABELS[type],
+                                        }))}
+                                        placeholder="Pilih tipe fasilitas"
+                                        searchPlaceholder="Cari tipe..."
+                                        ariaLabel="Tipe fasilitas"
+                                    />
                                     <FormMessage />
                                 </FormItem>
                             )}

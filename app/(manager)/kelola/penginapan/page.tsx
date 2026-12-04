@@ -3,16 +3,9 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from "@/components/ui/table";
+import { ManagerEntityTable } from "@/components/manager/manager-entity-table";
+import { getEntityReportCounts } from "@/lib/services/manager-feedback-service";
 
 export default async function ManagerAccommodationPage() {
     const session = await auth.api.getSession({ headers: await headers() });
@@ -33,11 +26,18 @@ export default async function ManagerAccommodationPage() {
         select: {
             id: true,
             name: true,
+            slug: true,
             city: true,
             validationStatus: true,
             createdAt: true,
+            rating: true,
+            reviewCount: true,
         },
     });
+    const reportCounts = await getEntityReportCounts(
+        "accommodation",
+        accommodations,
+    );
 
     return (
         <div className="space-y-6">
@@ -57,52 +57,23 @@ export default async function ManagerAccommodationPage() {
                 </Button>
             </div>
 
-            <div className="rounded-lg border bg-card">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Nama</TableHead>
-                            <TableHead>Kota</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead>Didaftarkan</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {accommodations.length === 0 ? (
-                            <TableRow>
-                                <TableCell
-                                    colSpan={4}
-                                    className="py-10 text-center text-sm text-muted-foreground"
-                                >
-                                    Belum ada penginapan. Tambahkan penginapan
-                                    pertama Anda.
-                                </TableCell>
-                            </TableRow>
-                        ) : (
-                            accommodations.map((accommodation) => (
-                                <TableRow key={accommodation.id}>
-                                    <TableCell className="font-medium">
-                                        {accommodation.name}
-                                    </TableCell>
-                                    <TableCell>
-                                        {accommodation.city || "-"}
-                                    </TableCell>
-                                    <TableCell>
-                                        <Badge variant="outline">
-                                            {accommodation.validationStatus}
-                                        </Badge>
-                                    </TableCell>
-                                    <TableCell className="text-xs text-muted-foreground">
-                                        {accommodation.createdAt.toLocaleDateString(
-                                            "id-ID",
-                                        )}
-                                    </TableCell>
-                                </TableRow>
-                            ))
-                        )}
-                    </TableBody>
-                </Table>
-            </div>
+            <ManagerEntityTable
+                entity="accommodation"
+                entityLabel="penginapan"
+                subtitleLabel="Kota"
+                emptyMessage="Belum ada penginapan. Tambahkan penginapan pertama Anda."
+                rows={accommodations.map((accommodation) => ({
+                    id: accommodation.id,
+                    name: accommodation.name,
+                    subtitle: accommodation.city,
+                    status: accommodation.validationStatus,
+                    createdAt: accommodation.createdAt.toISOString(),
+                    rating: accommodation.rating,
+                    reviewCount: accommodation.reviewCount,
+                    reportCount: reportCounts.get(accommodation.id) ?? 0,
+                    validationHref: `/kelola/validasi/penginapan/${accommodation.id}`,
+                }))}
+            />
         </div>
     );
 }

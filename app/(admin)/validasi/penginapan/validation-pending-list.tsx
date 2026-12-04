@@ -5,9 +5,19 @@ import { useState, useMemo } from "react";
 import { AlertTriangle, Loader2, Search } from "lucide-react";
 import { useCursorPagination } from "@/hooks/use-cursor-pagination";
 import { InfiniteScroll } from "@/components/ui/infinite-scroll";
+import { Combobox } from "@/components/ui/combobox";
 
 const TRIAGE_NOTE =
     "PERLU ATENSI KHUSUS: Skor awal di bawah ambang batas minimal ekosistem.";
+
+const STATUS_FILTER_OPTIONS = [
+    { value: "", label: "Semua Status" },
+    { value: "PENDING,REVISION", label: "Perlu Tindakan" },
+    { value: "PENDING", label: "Pending" },
+    { value: "REVISION", label: "Revisi" },
+    { value: "APPROVED", label: "Tervalidasi" },
+    { value: "REJECTED", label: "Ditolak" },
+];
 
 const STATUS_STYLES: Record<
     string,
@@ -72,18 +82,15 @@ export function ValidationPendingAccommodationList() {
                         className="w-full pl-9 pr-3 py-2 text-sm border border-stone-200 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
                     />
                 </div>
-                <select
+                <Combobox
                     value={statusFilter}
-                    onChange={(e) => setStatusFilter(e.target.value)}
-                    className="px-3 py-2 text-sm border border-stone-200 rounded-md bg-white focus:outline-none focus:ring-1 focus:ring-emerald-500 sm:w-48"
-                >
-                    <option value="">Semua Status</option>
-                    <option value="PENDING,REVISION">Perlu Tindakan</option>
-                    <option value="PENDING">Pending</option>
-                    <option value="REVISION">Revisi</option>
-                    <option value="APPROVED">Tervalidasi</option>
-                    <option value="REJECTED">Ditolak</option>
-                </select>
+                    onValueChange={setStatusFilter}
+                    options={STATUS_FILTER_OPTIONS}
+                    placeholder="Semua Status"
+                    searchPlaceholder="Cari status..."
+                    ariaLabel="Filter status validasi penginapan"
+                    className="sm:w-48"
+                />
             </div>
 
             <div className="overflow-x-auto border border-stone-200 bg-white">

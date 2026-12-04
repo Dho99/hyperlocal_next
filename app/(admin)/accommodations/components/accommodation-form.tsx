@@ -4,10 +4,12 @@ import { useTransition, useEffect, useState, useCallback } from "react";
 import { useForm, FormProvider } from "react-hook-form";
 import type { Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { accommodationSchema } from "@/lib/validations/accommodation.schema";
+import {
+    accommodationDraftSchema,
+    accommodationSchema,
+} from "@/lib/validations/accommodation.schema";
 import type { Accommodation, AccommodationFormValues } from "@/types/accommodation";
 import { createAccommodation, updateAccommodation } from "@/lib/api/accommodation";
-import { getDestinationOptions } from "@/lib/api/destination";
 import { getApiErrorMessage } from "@/lib/api-error";
 import { getFacilities } from "@/lib/api/facility";
 import { Button } from "@/components/ui/button";
@@ -25,6 +27,7 @@ import { toast } from "sonner";
 import { MapPicker } from "@/components/maps";
 import { TiptapEditor } from "@/components/editor/tiptap-editor";
 import { ImageDropzone } from "@/components/upload/image-dropzone";
+import { ManagerFacilityQuickAdd } from "@/components/facilities/manager-facility-quick-add";
 import { AxiosError } from "axios";
 import axios from "axios";
 import {
@@ -35,16 +38,8 @@ import {
     FormMessage,
 } from "@/components/ui/form";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import Image from "next/image";
 import type { Facility } from "@/types/fasilitas";
-import type { Destination } from "@/types/destination";
 
 interface AccommodationFormProps {
     initialData?: Accommodation;
@@ -54,30 +49,28 @@ interface AccommodationFormProps {
 export function AccommodationForm({ initialData, redirectTo }: AccommodationFormProps) {
     const [isPending, startTransition] = useTransition();
     const [masterFacilities, setMasterFacilities] = useState<Facility[]>([]);
-    const [destinationOptions, setDestinationOptions] = useState<
-        Array<Pick<Destination, "id" | "name" | "slug">>
-    >([]);
     const router = useRouter();
 
     useEffect(() => {
-        getFacilities().then(setMasterFacilities).catch(() => toast.error("Gagal memuat data fasilitas"));
-        getDestinationOptions()
-            .then(setDestinationOptions)
-            .catch(() => toast.error("Gagal memuat daftar destinasi"));
+        getFacilities("ACCOMMODATION").then(setMasterFacilities).catch(() => toast.error("Gagal memuat data fasilitas"));
     }, []);
 
     const form = useForm<AccommodationFormValues>({
         resolver: zodResolver(accommodationSchema) as unknown as Resolver<AccommodationFormValues>,
         defaultValues: {
             name: initialData?.name || "",
-            slug: initialData?.slug || "",
-            destinationId: initialData?.destinationId ?? null,
             description: initialData?.description ?? null,
             address: initialData?.address || "",
             city: initialData?.city || "",
             province: initialData?.province || "",
-            latitude: initialData?.latitude ? Number(initialData.latitude) : null,
-            longitude: initialData?.longitude ? Number(initialData.longitude) : null,
+            latitude:
+                initialData?.latitude != null
+                    ? Number(initialData.latitude)
+                    : undefined,
+            longitude:
+                initialData?.longitude != null
+                    ? Number(initialData.longitude)
+                    : undefined,
             phone: initialData?.phone || "",
             website: initialData?.website || "",
             estimatedCost: initialData?.estimatedCost ? Number(initialData.estimatedCost) : null,
@@ -108,11 +101,45 @@ export function AccommodationForm({ initialData, redirectTo }: AccommodationForm
         });
     }
 
-    function handleSlugGeneration(e: React.ChangeEvent<HTMLInputElement>) {
-        if (!initialData) {
-            const slug = e.target.value.toLowerCase().replace(/ /g, "-").replace(/[^\w-]+/g, "");
-            form.setValue("slug", slug);
+    async function onSaveDraft() {
+        const parsed = accommodationDraftSchema.safeParse(form.getValues());
+        if (!parsed.success) {
+            toast.error(
+                parsed.error.issues[0]?.message ??
+                    "Lengkapi nama penginapan sebelum menyimpan draft.",
+            );
+            return;
         }
+
+        startTransition(async () => {
+            try {
+                if (initialData) {
+                    await updateAccommodation(
+                        initialData.id,
+                        parsed.data as AccommodationFormValues,
+                        { draft: true },
+                    );
+                    toast.success("Draft penginapan disimpan");
+                    router.refresh();
+                } else {
+                    const saved = await createAccommodation(
+                        parsed.data as AccommodationFormValues,
+                        { draft: true },
+                    );
+                    toast.success("Draft penginapan disimpan");
+                    router.replace(
+                        `${redirectTo ?? "/accommodations"}/${saved.id}/edit`,
+                    );
+                }
+            } catch (err) {
+                toast.error(
+                    err instanceof AxiosError
+                        ? getApiErrorMessage(err.response?.data) ||
+                              "Gagal menyimpan draft"
+                        : "Gagal menyimpan draft",
+                );
+            }
+        });
     }
 
     const selectedFacilityIds = form.watch("facilityIds") || [];
@@ -160,62 +187,8 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                                     <FormItem>
                                         <FormLabel>Nama Penginapan</FormLabel>
                                         <FormControl>
-                                            <Input {...field} onChange={(e) => { field.onChange(e); handleSlugGeneration(e); }} placeholder="Nama penginapan" />
+                                            <Input {...field} placeholder="Nama penginapan" />
                                         </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="slug"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Slug</FormLabel>
-                                        <FormControl>
-                                            <Input {...field} placeholder="nama-penginapan" />
-                                        </FormControl>
-                                        <FormMessage />
-                                    </FormItem>
-                                )}
-                            />
-                            <FormField
-                                control={form.control}
-                                name="destinationId"
-                                render={({ field }) => (
-                                    <FormItem>
-                                        <FormLabel>Destinasi Terkait</FormLabel>
-                                        <Select
-                                            value={field.value ?? "none"}
-                                            onValueChange={(value) =>
-                                                field.onChange(
-                                                    value === "none" ? null : value,
-                                                )
-                                            }
-                                        >
-                                            <FormControl>
-                                                <SelectTrigger>
-                                                    <SelectValue placeholder="Pilih destinasi" />
-                                                </SelectTrigger>
-                                            </FormControl>
-                                            <SelectContent>
-                                                <SelectItem value="none">
-                                                    Tidak terhubung
-                                                </SelectItem>
-                                                {destinationOptions.map((destination) => (
-                                                    <SelectItem
-                                                        key={destination.id}
-                                                        value={destination.id}
-                                                    >
-                                                        {destination.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                        <p className="text-xs text-muted-foreground">
-                                            Penginapan akan muncul di peta destinasi
-                                            yang dipilih.
-                                        </p>
                                         <FormMessage />
                                     </FormItem>
                                 )}
@@ -326,7 +299,7 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                                         <FormItem>
                                             <FormLabel>Latitude</FormLabel>
                                             <FormControl>
-                                                <Input type="number" step="any" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)} />
+                                                <Input type="number" step="any" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -339,7 +312,7 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                                         <FormItem>
                                             <FormLabel>Longitude</FormLabel>
                                             <FormControl>
-                                                <Input type="number" step="any" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : null)} />
+                                                <Input type="number" step="any" value={field.value ?? ""} onChange={(e) => field.onChange(e.target.value ? Number(e.target.value) : undefined)} />
                                             </FormControl>
                                             <FormMessage />
                                         </FormItem>
@@ -354,6 +327,10 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                                     form.setValue("longitude", lng);
                                 }}
                             />
+                            <p className="text-xs text-muted-foreground">
+                                Penginapan otomatis tampil pada destinasi yang
+                                radius keterjangkauannya mencakup koordinat ini.
+                            </p>
                         </CardContent>
                     </Card>
                 </div>
@@ -388,6 +365,21 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                         <CardDescription>Pilih fasilitas halal yang tersedia</CardDescription>
                     </CardHeader>
                     <CardContent>
+                        <div className="mb-3 flex justify-end">
+                            <ManagerFacilityQuickAdd
+                                scope="ACCOMMODATION"
+                                onCreated={(facility) => {
+                                    setMasterFacilities((current) => [
+                                        ...current,
+                                        facility,
+                                    ]);
+                                    form.setValue("facilityIds", [
+                                        ...selectedFacilityIds,
+                                        facility.id,
+                                    ]);
+                                }}
+                            />
+                        </div>
                         <div className="grid grid-cols-1 gap-3 min-[380px]:grid-cols-2 sm:grid-cols-3">
                             {masterFacilities.map((facility) => (
                                 <label
@@ -412,7 +404,10 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                                 </label>
                             ))}
                             {masterFacilities.length === 0 && (
-                                <p className="text-sm text-stone-500 col-span-full">Memuat fasilitas...</p>
+                                <p className="text-sm text-stone-500 col-span-full">
+                                    Belum ada fasilitas penginapan. Tambahkan
+                                    melalui halaman Manajemen Fasilitas.
+                                </p>
                             )}
                         </div>
                     </CardContent>
@@ -458,6 +453,14 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                 <div className="flex justify-end gap-4">
                     <Button type="button" variant="outline" onClick={() => router.back()} disabled={isPending}>
                         Batal
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => void onSaveDraft()}
+                        disabled={isPending}
+                    >
+                        Simpan Draft
                     </Button>
                     <Button type="submit" disabled={isPending} className="bg-emerald-700 hover:bg-emerald-800 text-white">
                         {isPending && <Loader2 className="size-4 animate-spin mr-2" />}

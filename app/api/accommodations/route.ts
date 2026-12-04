@@ -2,7 +2,10 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import { getPaginatedAccommodations, createAccommodation } from "@/lib/services/accommodation-service";
-import { accommodationSchema } from "@/lib/validations/accommodation.schema";
+import {
+    accommodationDraftSchema,
+    accommodationSchema,
+} from "@/lib/validations/accommodation.schema";
 import { getErrorMessage } from "@/lib/api-error";
 import { prisma } from "@/lib/prisma";
 
@@ -46,8 +49,13 @@ export async function POST(request: Request) {
             return NextResponse.json({ error: "Forbidden" }, { status: 403 });
         }
 
+        const draft =
+            new URL(request.url).searchParams.get("draft") === "true";
         const body = await request.json();
-        const parsed = accommodationSchema.safeParse(body);
+        const parsed = (draft
+            ? accommodationDraftSchema
+            : accommodationSchema
+        ).safeParse(body);
 
         if (!parsed.success) {
             return NextResponse.json(
@@ -56,13 +64,16 @@ export async function POST(request: Request) {
             );
         }
 
-        const accommodation = await createAccommodation(parsed.data);
+        const accommodation = await createAccommodation(
+            parsed.data as Parameters<typeof createAccommodation>[0],
+            { draft },
+        );
         if (isAccommodationManager) {
             await prisma.accommodation.update({
                 where: { id: accommodation.id },
                 data: {
                     managerId: session.user.id,
-                    validationStatus: "PENDING",
+                    validationStatus: draft ? "DRAFT" : "PENDING",
                 },
             });
         }
