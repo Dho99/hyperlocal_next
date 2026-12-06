@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useDropzone } from "react-dropzone";
-import { Upload, X, Loader2, CheckCircle2, AlertCircle } from "lucide-react";
+import { Upload, X, Loader2, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -20,9 +20,11 @@ interface ImageDropzoneProps {
         | "categories"
         | "facilities"
         | "accommodations";
+    /** URL foto yang sudah tersimpan di form (sumber kebenaran tunggal). */
+    value: string[];
+    onChange: (urls: string[]) => void;
     multiple?: boolean;
     maxFiles?: number;
-    onUploadComplete?: (urls: string[]) => void;
     className?: string;
     /** Enable server-side EXIF/geo validation for uploaded photos. */
     validatePhoto?: boolean;
@@ -32,21 +34,40 @@ interface ImageDropzoneProps {
     targetLabel?: string;
 }
 
-interface UploadingFile {
+// Hanya untuk file yang belum selesai (sedang upload / gagal). Foto yang
+// berhasil langsung pindah ke `value` agar tidak tampil dua kali.
+interface PendingFile {
     id: string;
     file: File;
+    fingerprint: string;
     preview: string;
     progress: number;
-    status: "idle" | "uploading" | "success" | "error";
-    url?: string;
+    status: "uploading" | "error";
     error?: string;
+}
+
+// Sidik jari isi file untuk mendeteksi foto identik. SHA-256 hanya ada di
+// secure context (HTTPS/localhost); di HTTP (mis. akses dev via IP LAN)
+// pakai nama+ukuran+lastModified sebagai pendekatan.
+async function fingerprintFile(file: File): Promise<string> {
+    if (globalThis.crypto?.subtle) {
+        const digest = await crypto.subtle.digest(
+            "SHA-256",
+            await file.arrayBuffer(),
+        );
+        return Array.from(new Uint8Array(digest), (b) =>
+            b.toString(16).padStart(2, "0"),
+        ).join("");
+    }
+    return `${file.name}|${file.size}|${file.lastModified}`;
 }
 
 export function ImageDropzone({
     folder,
+    value,
+    onChange,
     multiple = false,
     maxFiles = 1,
-    onUploadComplete,
     className,
     validatePhoto = false,
     targetLat = null,
@@ -54,7 +75,30 @@ export function ImageDropzone({
     toleranceMeters = null,
     targetLabel = "lokasi tujuan",
 }: ImageDropzoneProps) {
-    const [files, setFiles] = useState<UploadingFile[]>([]);
+    const [pending, setPending] = useState<PendingFile[]>([]);
+
+    // Beberapa upload bisa selesai di tick yang sama sebelum parent re-render;
+    // ref ini menjaga agar tiap penambahan tidak menimpa yang lain.
+    const valueRef = useRef(value);
+    useEffect(() => {
+        valueRef.current = value;
+    }, [value]);
+
+    // Foto yang diunggah di sesi ini boleh dihapus dari Cloudinary saat di-X.
+    // Foto lama (sudah tersimpan) cukup dilepas dari form; DB diperbarui saat simpan.
+    const sessionUploads = useRef(new Set<string>());
+
+    // fingerprint -> URL hasil upload, dan fingerprint yang sedang diunggah.
+    const uploadedFingerprints = useRef(new Map<string, string>());
+    const inFlightFingerprints = useRef(new Set<string>());
+
+    const commit = useCallback(
+        (next: string[]) => {
+            valueRef.current = next;
+            onChange(next);
+        },
+        [onChange],
+    );
 
     const buildUploadUrl = useCallback(() => {
         const params = new URLSearchParams({ folder });
@@ -69,144 +113,153 @@ export function ImageDropzone({
         return `/api/upload?${params.toString()}`;
     }, [folder, validatePhoto, targetLat, targetLng, toleranceMeters, targetLabel]);
 
-    const onDrop = useCallback(
-        async (acceptedFiles: File[]) => {
-            const newFiles: UploadingFile[] = acceptedFiles.map((file) => ({
-                id: Math.random().toString(36).substring(7),
-                file,
-                preview: URL.createObjectURL(file),
-                progress: 0,
-                status: "idle" as const,
-            }));
-
-            const updatedFiles = multiple ? [...files, ...newFiles] : newFiles;
-            setFiles(updatedFiles.slice(0, maxFiles));
-
-            // Auto-upload each file
-            newFiles.forEach((fileObj) => {
-                uploadFile(fileObj);
-            });
-        },
-        [files, multiple, maxFiles, folder], //eslint-disable-line
-    );
-
-    const uploadFile = async (fileObj: UploadingFile) => {
-        const formData = new FormData();
-        formData.append("file", fileObj.file);
-
-        setFiles((prev) =>
+    const markError = useCallback((id: string, error: string) => {
+        setPending((prev) =>
             prev.map((f) =>
-                f.id === fileObj.id
-                    ? { ...f, status: "uploading" as const }
-                    : f,
+                f.id === id ? { ...f, status: "error", progress: 100, error } : f,
             ),
         );
+    }, []);
 
-        try {
-            const response = await axios.post(
-                buildUploadUrl(),
-                formData,
-                {
-                    onUploadProgress: (progressEvent) => {
-                        const progress = progressEvent.total
-                            ? Math.round(
-                                  (progressEvent.loaded * 100) /
-                                      progressEvent.total,
-                              )
+    const uploadFile = useCallback(
+        async (item: PendingFile) => {
+            const formData = new FormData();
+            formData.append("file", item.file);
+
+            try {
+                const response = await axios.post(buildUploadUrl(), formData, {
+                    onUploadProgress: (e) => {
+                        const progress = e.total
+                            ? Math.round((e.loaded * 100) / e.total)
                             : 0;
-                        setFiles((prev) =>
+                        setPending((prev) =>
                             prev.map((f) =>
-                                f.id === fileObj.id ? { ...f, progress } : f,
+                                f.id === item.id ? { ...f, progress } : f,
                             ),
                         );
                     },
-                },
-            );
+                });
 
-            if (response.data.success) {
-                const url = response.data.data.path;
+                if (!response.data?.success) {
+                    throw new Error(response.data?.message || "Upload gagal");
+                }
+
+                const url: string = response.data.data.path;
                 const validity = response.data.data.validity;
                 const blocked =
                     validatePhoto &&
                     response.data.data.validationEnabled !== false &&
                     validity &&
                     isBlockingPhotoStatus(validity.validityStatus);
+
                 if (blocked) {
-                    toast.error(validity.message || "Foto tidak valid");
+                    const message = validity.message || "Foto tidak valid";
+                    toast.error(message);
+                    markError(item.id, message);
+                    return;
                 }
-                setFiles((prev) => {
-                    const updated = prev.map((f) =>
-                        f.id === fileObj.id
-                            ? blocked
-                                ? {
-                                      ...f,
-                                      status: "error" as const,
-                                      progress: 100,
-                                      error:
-                                          validity.message ||
-                                          "Foto tidak valid",
-                                  }
-                                : {
-                                      ...f,
-                                      status: "success" as const,
-                                      url,
-                                      progress: 100,
-                                  }
-                            : f,
-                    );
 
-                    const completedUrls = updated
-                        .filter((f) => f.status === "success" && f.url)
-                        .map((f) => f.url!);
-
-                    if (onUploadComplete) onUploadComplete(completedUrls);
-                    return updated;
-                });
-            } else {
-                throw new Error(response.data.message);
+                sessionUploads.current.add(url);
+                uploadedFingerprints.current.set(item.fingerprint, url);
+                if (!valueRef.current.includes(url)) {
+                    commit([...valueRef.current, url]);
+                }
+                setPending((prev) => prev.filter((f) => f.id !== item.id));
+                URL.revokeObjectURL(item.preview);
+            } catch (error: unknown) {
+                const message = axios.isAxiosError(error)
+                    ? error.response?.data?.message || error.message
+                    : (error as Error).message;
+                markError(item.id, message || "Upload gagal");
+            } finally {
+                // Gagal/ditolak boleh dicoba lagi; sukses dijaga oleh uploadedFingerprints
+                inFlightFingerprints.current.delete(item.fingerprint);
             }
-        } catch (error: unknown) {
-            setFiles((prev) =>
-                prev.map((f) =>
-                    f.id === fileObj.id
-                        ? {
-                              ...f,
-                              status: "error" as const,
-                              error:
-                                  (error as Error).message || "Upload failed",
-                          }
-                        : f,
-                ),
+        },
+        [buildUploadUrl, commit, markError, validatePhoto],
+    );
+
+    const slotsLeft = Math.max(0, maxFiles - value.length - pending.length);
+
+    const onDrop = useCallback(
+        async (acceptedFiles: File[]) => {
+            if (acceptedFiles.length === 0 || slotsLeft === 0) return;
+
+            const fingerprints = await Promise.all(
+                acceptedFiles.map(fingerprintFile),
             );
-        }
-    };
 
-    const removeFile = async (id: string) => {
-        const fileToRemove = files.find((f) => f.id === id);
+            const fresh: { file: File; fingerprint: string }[] = [];
+            const duplicates: string[] = [];
+            const seenInBatch = new Set<string>();
+            acceptedFiles.forEach((file, i) => {
+                const fp = fingerprints[i];
+                const uploadedUrl = uploadedFingerprints.current.get(fp);
+                const alreadyUploaded =
+                    uploadedUrl !== undefined &&
+                    valueRef.current.includes(uploadedUrl);
+                if (
+                    alreadyUploaded ||
+                    inFlightFingerprints.current.has(fp) ||
+                    seenInBatch.has(fp)
+                ) {
+                    duplicates.push(file.name);
+                    return;
+                }
+                seenInBatch.add(fp);
+                fresh.push({ file, fingerprint: fp });
+            });
 
-        if (fileToRemove?.url) {
-            try {
-                await axios.delete("/api/upload", {
-                    data: { url: fileToRemove.url },
-                });
-            } catch (error) {
-                console.error("Failed to delete file from server", error);
+            if (duplicates.length > 0) {
+                toast.warning(
+                    duplicates.length === 1
+                        ? `"${duplicates[0]}" sudah diunggah, dilewati.`
+                        : `${duplicates.length} foto sudah diunggah, dilewati.`,
+                );
             }
-        }
 
-        setFiles((prev) => {
-            const updated = prev.filter((f) => f.id !== id);
-            const completedUrls = updated
-                .filter((f) => f.status === "success" && f.url)
-                .map((f) => f.url!);
-            if (onUploadComplete) onUploadComplete(completedUrls);
-            return updated;
-        });
+            const accepted = fresh.slice(0, slotsLeft);
+            if (accepted.length === 0) return;
+            const items: PendingFile[] = accepted.map(({ file, fingerprint }) => {
+                inFlightFingerprints.current.add(fingerprint);
+                return {
+                    id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+                    file,
+                    fingerprint,
+                    preview: URL.createObjectURL(file),
+                    progress: 0,
+                    status: "uploading",
+                };
+            });
+            setPending((prev) => [...prev, ...items]);
+            items.forEach((item) => void uploadFile(item));
+        },
+        [slotsLeft, uploadFile],
+    );
 
-        if (fileToRemove?.preview) {
-            URL.revokeObjectURL(fileToRemove.preview);
-        }
-    };
+    const removeUploaded = useCallback(
+        (url: string) => {
+            commit(valueRef.current.filter((u) => u !== url));
+            // Foto yang sudah dihapus boleh diunggah lagi
+            for (const [fp, u] of uploadedFingerprints.current) {
+                if (u === url) uploadedFingerprints.current.delete(fp);
+            }
+            if (sessionUploads.current.has(url)) {
+                sessionUploads.current.delete(url);
+                axios
+                    .delete("/api/upload", { data: { url } })
+                    .catch((error) =>
+                        console.error("Failed to delete file from server", error),
+                    );
+            }
+        },
+        [commit],
+    );
+
+    const removePending = useCallback((item: PendingFile) => {
+        setPending((prev) => prev.filter((f) => f.id !== item.id));
+        URL.revokeObjectURL(item.preview);
+    }, []);
 
     const { getRootProps, getInputProps, isDragActive } = useDropzone({
         onDrop,
@@ -216,13 +269,109 @@ export function ImageDropzone({
             "image/webp": [],
         },
         multiple,
-        maxFiles: maxFiles - files.length,
-        disabled: files.length >= maxFiles,
+        disabled: slotsLeft === 0,
     });
+
+    const removeButtonClass =
+        "absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-background/80 hover:bg-destructive hover:text-destructive-foreground sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity";
 
     return (
         <div className={cn("space-y-4", className)}>
-            {files.length < maxFiles && (
+            {(value.length > 0 || pending.length > 0) && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {value.map((url, index) => (
+                        <div
+                            key={url}
+                            className="relative aspect-square rounded-md overflow-hidden bg-muted border group"
+                        >
+                            <Image
+                                src={url}
+                                alt={`Foto ${index + 1}`}
+                                fill
+                                sizes="(max-width: 640px) 50vw, 200px"
+                                className="object-cover"
+                            />
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className={removeButtonClass}
+                                onClick={() => removeUploaded(url)}
+                                aria-label={`Hapus foto ${index + 1}`}
+                            >
+                                <X className="h-3.5 w-3.5" />
+                            </Button>
+                        </div>
+                    ))}
+
+                    {pending.map((item) => (
+                        <div
+                            key={item.id}
+                            className="relative aspect-square rounded-md overflow-hidden bg-muted border group"
+                            title={item.error}
+                        >
+                            <Image
+                                src={item.preview}
+                                alt={item.file.name}
+                                fill
+                                unoptimized
+                                className="object-cover opacity-60"
+                            />
+                            {item.status === "uploading" && (
+                                <div className="absolute inset-0 bg-background/50 flex flex-col items-center justify-center gap-1">
+                                    <Loader2 className="h-5 w-5 animate-spin text-primary" />
+                                    <span className="text-[10px] text-muted-foreground">
+                                        {item.progress}%
+                                    </span>
+                                </div>
+                            )}
+                            {item.status === "uploading" && (
+                                <Progress
+                                    value={item.progress}
+                                    className="absolute bottom-0 left-0 right-0 h-1 rounded-none"
+                                />
+                            )}
+                            {item.status === "error" && (
+                                <div className="absolute inset-0 bg-destructive/10 flex items-center justify-center">
+                                    <AlertCircle className="h-5 w-5 text-destructive" />
+                                </div>
+                            )}
+                            {item.status === "error" && (
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className={removeButtonClass}
+                                    onClick={() => removePending(item)}
+                                    aria-label={`Buang ${item.file.name}`}
+                                >
+                                    <X className="h-3.5 w-3.5" />
+                                </Button>
+                            )}
+                        </div>
+                    ))}
+                </div>
+            )}
+
+            {pending.some((f) => f.status === "error") && (
+                <ul className="space-y-1">
+                    {pending
+                        .filter((f) => f.status === "error")
+                        .map((f) => (
+                            <li
+                                key={f.id}
+                                className="flex items-start gap-1.5 text-xs leading-snug text-destructive"
+                            >
+                                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                <span className="break-words">
+                                    {f.file.name}: {f.error}
+                                </span>
+                            </li>
+                        ))}
+                </ul>
+            )}
+
+            {slotsLeft > 0 && (
                 <div
                     {...getRootProps()}
                     className={cn(
@@ -230,8 +379,6 @@ export function ImageDropzone({
                         isDragActive
                             ? "border-primary bg-primary/5"
                             : "border-muted-foreground/25 hover:border-primary/50 hover:bg-muted/50",
-                        files.length >= maxFiles &&
-                            "opacity-50 cursor-not-allowed pointer-events-none",
                     )}
                 >
                     <input {...getInputProps()} />
@@ -245,84 +392,9 @@ export function ImageDropzone({
                                 : "Klik atau seret gambar ke sini"}
                         </p>
                         <p className="text-xs text-muted-foreground">
-                            PNG, JPG atau WebP (Maks. 5MB)
+                            PNG, JPG atau WebP (Maks. 5MB) · sisa {slotsLeft} foto
                         </p>
                     </div>
-                </div>
-            )}
-
-            {files.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {files.map((file) => (
-                        <div
-                            key={file.id}
-                            className="relative group border rounded-lg p-3 flex items-center gap-4 bg-card shadow-sm overflow-hidden"
-                        >
-                            <div className="relative h-16 w-16 rounded-md overflow-hidden bg-muted flex-shrink-0 border">
-                                <Image
-                                    src={file.preview}
-                                    alt="preview"
-                                    fill
-                                    unoptimized
-                                    className="object-cover"
-                                />
-                                {file.status === "uploading" && (
-                                    <div className="absolute inset-0 bg-background/50 flex items-center justify-center">
-                                        <Loader2 className="h-5 w-5 animate-spin text-primary" />
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="flex-1 min-w-0 space-y-1">
-                                <p className="text-sm font-medium truncate pr-6">
-                                    {file.file.name}
-                                </p>
-
-                                {file.status === "uploading" && (
-                                    <div className="space-y-1.5">
-                                        <Progress
-                                            value={file.progress}
-                                            className="h-1.5"
-                                        />
-                                        <p className="text-[10px] text-muted-foreground">
-                                            {file.progress}% mengunggah...
-                                        </p>
-                                    </div>
-                                )}
-
-                                {file.status === "success" && (
-                                    <div className="flex items-center gap-1.5 text-green-600">
-                                        <CheckCircle2 className="h-3.5 w-3.5" />
-                                        <span className="text-[10px] font-medium uppercase tracking-wider">
-                                            Selesai
-                                        </span>
-                                    </div>
-                                )}
-
-                                {file.status === "error" && (
-                                    <div
-                                        className="flex items-start gap-1.5 text-destructive"
-                                        title={file.error}
-                                    >
-                                        <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                                        <span className="text-[10px] font-medium leading-snug break-words">
-                                            {file.error || "Gagal"}
-                                        </span>
-                                    </div>
-                                )}
-                            </div>
-
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="absolute top-2 right-2 h-6 w-6 rounded-full bg-background/80 hover:bg-destructive hover:text-destructive-foreground opacity-0 group-hover:opacity-100 transition-opacity"
-                                onClick={() => removeFile(file.id)}
-                            >
-                                <X className="h-3.5 w-3.5" />
-                            </Button>
-                        </div>
-                    ))}
                 </div>
             )}
         </div>

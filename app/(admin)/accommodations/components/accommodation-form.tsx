@@ -14,7 +14,7 @@ import { getApiErrorMessage } from "@/lib/api-error";
 import { getFacilities } from "@/lib/api/facility";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Loader2, Building2, MapPin, X } from "lucide-react";
+import { Loader2, Building2, MapPin } from "lucide-react";
 import {
     Card,
     CardContent,
@@ -29,7 +29,6 @@ import { TiptapEditor } from "@/components/editor/tiptap-editor";
 import { ImageDropzone } from "@/components/upload/image-dropzone";
 import { ManagerFacilityQuickAdd } from "@/components/facilities/manager-facility-quick-add";
 import { AxiosError } from "axios";
-import axios from "axios";
 import {
     FormField,
     FormControl,
@@ -38,7 +37,6 @@ import {
     FormMessage,
 } from "@/components/ui/form";
 import { Checkbox } from "@/components/ui/checkbox";
-import Image from "next/image";
 import type { Facility } from "@/types/fasilitas";
 
 interface AccommodationFormProps {
@@ -143,28 +141,16 @@ export function AccommodationForm({ initialData, redirectTo }: AccommodationForm
     }
 
     const selectedFacilityIds = form.watch("facilityIds") || [];
-const images = form.watch("images") || [];
+const imageUrls = (form.watch("images") || []).map((img) => img.imageUrl);
 
-const handleRemoveImage = useCallback(async (index: number) => {
-    const current = form.getValues("images") || [];
-    const removed = current[index];
-    if (removed?.imageUrl) {
-        try {
-            await axios.delete("/api/upload", { data: { url: removed.imageUrl } });
-        } catch {
-            // ignore server delete failure
-        }
-    }
-    form.setValue("images", current.filter((_: unknown, i: number) => i !== index));
-}, [form]);
-
-const handleUploadComplete = useCallback((urls: string[]) => {
-    const current = form.getValues("images") || [];
-    const newImages = urls.map((url, idx) => ({
-        imageUrl: url,
-        isPrimary: current.length === 0 && idx === 0,
-    }));
-    form.setValue("images", [...current, ...newImages]);
+const handleImagesChange = useCallback((urls: string[]) => {
+    // Pertahankan isPrimary/caption foto yang sudah ada; pastikan tetap ada satu foto utama
+    const byUrl = new Map((form.getValues("images") || []).map((img) => [img.imageUrl, img]));
+    const next = urls.map((url) => byUrl.get(url) ?? { imageUrl: url, isPrimary: false });
+    const withPrimary = next.some((img) => img.isPrimary)
+        ? next
+        : next.map((img, idx) => ({ ...img, isPrimary: idx === 0 }));
+    form.setValue("images", withPrimary, { shouldDirty: true });
 }, [form]);
 
     return (
@@ -419,33 +405,12 @@ const handleUploadComplete = useCallback((urls: string[]) => {
                         <CardDescription>Upload foto penginapan</CardDescription>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                        {images.length > 0 && (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                                {images.map((img: { imageUrl: string }, index: number) => (
-                                    <div key={index} className="relative aspect-square rounded-xl overflow-hidden bg-stone-100 border border-stone-200 group">
-                                        <Image
-                                            src={img.imageUrl}
-                                            alt={`Foto ${index + 1}`}
-                                            fill
-                                            className="object-cover"
-                                            sizes="(max-width: 640px) 50vw, 200px"
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() => handleRemoveImage(index)}
-                                            className="absolute top-2 right-2 size-7 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center text-stone-600 opacity-0 group-hover:opacity-100 hover:bg-red-50 hover:text-red-600 transition-all shadow-sm border border-stone-200"
-                                        >
-                                            <X className="size-4" />
-                                        </button>
-                                    </div>
-                                ))}
-                            </div>
-                        )}
                         <ImageDropzone
                             folder="accommodations"
                             multiple
                             maxFiles={5}
-                            onUploadComplete={handleUploadComplete}
+                            value={imageUrls}
+                            onChange={handleImagesChange}
                         />
                     </CardContent>
                 </Card>

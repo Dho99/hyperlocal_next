@@ -49,7 +49,6 @@ import {
     FormMessage,
 } from "@/components/ui/form";
 import { Textarea } from "@/components/ui/textarea";
-import Image from "next/image";
 import { FacilityArrayList } from "./facility-array-list";
 import { ManagerFacilityQuickAdd } from "@/components/facilities/manager-facility-quick-add";
 import { ReadinessScoreDisplay } from "@/components/admin/validations/readiness-score-display";
@@ -657,32 +656,6 @@ export function DestinationForm({
                                 </CardTitle>
                             </CardHeader>
                             <CardContent>
-                                {initialData?.images &&
-                                initialData?.images.length > 0 ? (
-                                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                                        {initialData?.images.map(
-                                            (image, idx) => (
-                                                <div
-                                                    key={idx}
-                                                    className="relative aspect-square rounded-md overflow-hidden bg-muted group cursor-pointer border"
-                                                >
-                                                    <Image
-                                                        src={image.imageUrl}
-                                                        alt={`${initialData.name} ${idx + 1}`}
-                                                        fill
-                                                        className="object-cover transition-transform group-hover:scale-105"
-                                                    />
-                                                </div>
-                                            ),
-                                        )}
-                                    </div>
-                                ) : (
-                                    <p className="text-sm text-muted-foreground text-center py-6 border border-dashed rounded-lg">
-                                        Belum ada foto galeri.
-                                    </p>
-                                )}
-                            </CardContent>
-                            <CardContent>
                                 <ImageDropzone
                                     folder="destinations"
                                     multiple={true}
@@ -691,12 +664,16 @@ export function DestinationForm({
                                     targetLat={form.watch("latitude") ?? null}
                                     targetLng={form.watch("longitude") ?? null}
                                     targetLabel={initialData?.name ?? "destinasi"}
-                                    onUploadComplete={(urls) => {
+                                    value={(form.watch("images") ?? []).map(
+                                        (img) => img.imageUrl,
+                                    )}
+                                    onChange={(urls) => {
                                         form.setValue(
                                             "images",
                                             urls.map((url) => ({
                                                 imageUrl: url,
                                             })),
+                                            { shouldDirty: true },
                                         );
                                     }}
                                 />

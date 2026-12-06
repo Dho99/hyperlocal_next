@@ -845,10 +845,14 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                                 folder="umkm"
                                 multiple={true}
                                 maxFiles={3}
-                                onUploadComplete={(urls) => {
+                                value={(form.watch("images") ?? []).map(
+                                    (img) => img.imageUrl,
+                                )}
+                                onChange={(urls) => {
                                     form.setValue(
                                         "images",
                                         urls.map((url) => ({ imageUrl: url })),
+                                        { shouldDirty: true },
                                     );
                                 }}
                             />
