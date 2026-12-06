@@ -28,7 +28,7 @@ function serializeAccommodation(raw: unknown): Accommodation {
 export async function getAccommodations() {
     const accommodations = await prisma.accommodation.findMany({
         include: {
-            images: true,
+            images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
             facilities: { include: { facility: true } },
         },
         orderBy: { createdAt: "desc" },
@@ -106,7 +106,7 @@ export async function getAccommodation(idOrSlug: string) {
     const accommodation = await prisma.accommodation.findFirst({
         where: isUuid ? { id: idOrSlug } : { slug: idOrSlug },
         include: {
-            images: true,
+            images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
             facilities: { include: { facility: true } },
             reviews: {
                 include: {
@@ -124,7 +124,7 @@ export async function getAccommodationBySlug(slug: string) {
     const accommodation = await prisma.accommodation.findUnique({
         where: { slug },
         include: {
-            images: true,
+            images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
             facilities: { include: { facility: true } },
             reviews: {
                 include: {
@@ -191,7 +191,7 @@ export async function createAccommodation(
                       }
                     : undefined,
         },
-        include: { images: true, facilities: { include: { facility: true } } },
+        include: { images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] }, facilities: { include: { facility: true } } },
     });
     return serializeAccommodation(accommodation);
 }
@@ -242,7 +242,7 @@ export async function updateAccommodation(
                         : undefined,
             },
             include: {
-                images: true,
+                images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
                 facilities: { include: { facility: true } },
             },
         });

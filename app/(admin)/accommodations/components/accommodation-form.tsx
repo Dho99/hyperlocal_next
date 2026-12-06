@@ -72,7 +72,10 @@ export function AccommodationForm({ initialData, redirectTo }: AccommodationForm
             phone: initialData?.phone || "",
             website: initialData?.website || "",
             estimatedCost: initialData?.estimatedCost ? Number(initialData.estimatedCost) : null,
-            images: initialData?.images?.map((img) => ({ imageUrl: img.imageUrl, isPrimary: img.isPrimary, caption: img.caption ?? "" })) || [],
+            // Foto utama di urutan pertama agar sesuai dengan galeri di form
+            images: [...(initialData?.images ?? [])]
+                .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
+                .map((img) => ({ imageUrl: img.imageUrl, isPrimary: img.isPrimary, caption: img.caption ?? "" })),
             facilityIds: initialData?.facilities?.map((f) => f.facilityId) || [],
         },
     });
@@ -144,13 +147,13 @@ export function AccommodationForm({ initialData, redirectTo }: AccommodationForm
 const imageUrls = (form.watch("images") || []).map((img) => img.imageUrl);
 
 const handleImagesChange = useCallback((urls: string[]) => {
-    // Pertahankan isPrimary/caption foto yang sudah ada; pastikan tetap ada satu foto utama
+    // Urutan pertama = foto utama; caption foto yang sudah ada dipertahankan
     const byUrl = new Map((form.getValues("images") || []).map((img) => [img.imageUrl, img]));
-    const next = urls.map((url) => byUrl.get(url) ?? { imageUrl: url, isPrimary: false });
-    const withPrimary = next.some((img) => img.isPrimary)
-        ? next
-        : next.map((img, idx) => ({ ...img, isPrimary: idx === 0 }));
-    form.setValue("images", withPrimary, { shouldDirty: true });
+    const next = urls.map((url, idx) => ({
+        ...(byUrl.get(url) ?? { imageUrl: url }),
+        isPrimary: idx === 0,
+    }));
+    form.setValue("images", next, { shouldDirty: true });
 }, [form]);
 
     return (
@@ -408,6 +411,7 @@ const handleImagesChange = useCallback((urls: string[]) => {
                         <ImageDropzone
                             folder="accommodations"
                             multiple
+                            selectablePrimary
                             maxFiles={5}
                             value={imageUrls}
                             onChange={handleImagesChange}

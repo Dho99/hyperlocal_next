@@ -134,10 +134,11 @@ export function DestinationForm({
                 initialData?.maxReachabilityRadiusKm != null
                     ? Number(initialData.maxReachabilityRadiusKm)
                     : 5,
+            // Foto utama di urutan pertama: form & service memperlakukan index 0 sebagai utama
             images:
-                initialData?.images?.map((img) => ({
-                    imageUrl: img.imageUrl,
-                })) || [],
+                [...(initialData?.images ?? [])]
+                    .sort((a, b) => Number(!!b.isPrimary) - Number(!!a.isPrimary))
+                    .map((img) => ({ imageUrl: img.imageUrl })),
             facilities:
                 initialData?.destinationHalalFacilities?.map((dhf) => ({
                     facilityId: dhf.facilityId,
@@ -659,6 +660,7 @@ export function DestinationForm({
                                 <ImageDropzone
                                     folder="destinations"
                                     multiple={true}
+                                    selectablePrimary
                                     maxFiles={5}
                                     validatePhoto
                                     targetLat={form.watch("latitude") ?? null}

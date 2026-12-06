@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDropzone } from "react-dropzone";
-import { Upload, X, Loader2, AlertCircle } from "lucide-react";
+import { Upload, X, Loader2, AlertCircle, Star } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -32,6 +32,8 @@ interface ImageDropzoneProps {
     targetLng?: number | null;
     toleranceMeters?: number | null;
     targetLabel?: string;
+    /** Tampilkan penanda & tombol pilih foto utama. Foto utama = urutan pertama di `value`. */
+    selectablePrimary?: boolean;
 }
 
 // Hanya untuk file yang belum selesai (sedang upload / gagal). Foto yang
@@ -74,6 +76,7 @@ export function ImageDropzone({
     targetLng = null,
     toleranceMeters = null,
     targetLabel = "lokasi tujuan",
+    selectablePrimary = false,
 }: ImageDropzoneProps) {
     const [pending, setPending] = useState<PendingFile[]>([]);
 
@@ -256,6 +259,14 @@ export function ImageDropzone({
         [commit],
     );
 
+    const makePrimary = useCallback(
+        (url: string) => {
+            commit([url, ...valueRef.current.filter((u) => u !== url)]);
+            toast.success("Foto utama diganti. Simpan untuk menerapkan.");
+        },
+        [commit],
+    );
+
     const removePending = useCallback((item: PendingFile) => {
         setPending((prev) => prev.filter((f) => f.id !== item.id));
         URL.revokeObjectURL(item.preview);
@@ -273,36 +284,89 @@ export function ImageDropzone({
     });
 
     const removeButtonClass =
-        "absolute top-1.5 right-1.5 h-6 w-6 rounded-full bg-background/80 hover:bg-destructive hover:text-destructive-foreground sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition-opacity";
+        "absolute top-1.5 right-1.5 z-10 h-7 w-7 rounded-full border bg-background/90 shadow-sm hover:bg-destructive hover:text-destructive-foreground";
 
     return (
         <div className={cn("space-y-4", className)}>
+            {selectablePrimary && value.length > 0 && (
+                <div className="flex items-start gap-2 rounded-md bg-muted/50 px-3 py-2 text-xs text-muted-foreground">
+                    <Star className="mt-0.5 h-3.5 w-3.5 shrink-0 fill-primary text-primary" />
+                    <p>
+                        <span className="font-medium text-foreground">
+                            Foto utama
+                        </span>{" "}
+                        dipakai sebagai sampul di halaman detail dan daftar.
+                        {value.length > 1 &&
+                            " Tekan \u201cJadikan utama\u201d pada foto lain untuk menggantinya."}
+                    </p>
+                </div>
+            )}
+
             {(value.length > 0 || pending.length > 0) && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {value.map((url, index) => (
-                        <div
-                            key={url}
-                            className="relative aspect-square rounded-md overflow-hidden bg-muted border group"
-                        >
-                            <Image
-                                src={url}
-                                alt={`Foto ${index + 1}`}
-                                fill
-                                sizes="(max-width: 640px) 50vw, 200px"
-                                className="object-cover"
-                            />
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className={removeButtonClass}
-                                onClick={() => removeUploaded(url)}
-                                aria-label={`Hapus foto ${index + 1}`}
+                <div
+                    className={cn(
+                        "grid gap-2 sm:gap-3",
+                        selectablePrimary
+                            ? "grid-cols-3"
+                            : "grid-cols-2 sm:grid-cols-3",
+                    )}
+                >
+                    {value.map((url, index) => {
+                        const isPrimary = selectablePrimary && index === 0;
+                        return (
+                            <div
+                                key={url}
+                                className={cn(
+                                    "relative aspect-square rounded-md overflow-hidden bg-muted border",
+                                    isPrimary &&
+                                        "col-span-2 row-span-2 border-2 border-primary",
+                                )}
                             >
-                                <X className="h-3.5 w-3.5" />
-                            </Button>
-                        </div>
-                    ))}
+                                <Image
+                                    src={url}
+                                    alt={
+                                        isPrimary
+                                            ? "Foto utama"
+                                            : `Foto ${index + 1}`
+                                    }
+                                    fill
+                                    sizes={
+                                        isPrimary
+                                            ? "(max-width: 640px) 66vw, 400px"
+                                            : "(max-width: 640px) 33vw, 200px"
+                                    }
+                                    className="object-cover"
+                                />
+                                {isPrimary && (
+                                    <span className="absolute top-2 left-2 inline-flex items-center gap-1.5 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground shadow">
+                                        <Star className="h-3.5 w-3.5 fill-current" />
+                                        Foto utama
+                                    </span>
+                                )}
+                                {selectablePrimary && index > 0 && (
+                                    <button
+                                        type="button"
+                                        className="absolute inset-x-0 bottom-0 flex h-8 items-center justify-center gap-1 bg-background/90 text-[11px] font-medium text-foreground transition-colors hover:bg-primary hover:text-primary-foreground focus-visible:bg-primary focus-visible:text-primary-foreground focus-visible:outline-none"
+                                        onClick={() => makePrimary(url)}
+                                        aria-label={`Jadikan foto ${index + 1} sebagai foto utama`}
+                                    >
+                                        <Star className="hidden h-3 w-3 sm:block" />
+                                        Jadikan utama
+                                    </button>
+                                )}
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    className={removeButtonClass}
+                                    onClick={() => removeUploaded(url)}
+                                    aria-label={`Hapus foto ${index + 1}`}
+                                >
+                                    <X className="h-3.5 w-3.5" />
+                                </Button>
+                            </div>
+                        );
+                    })}
 
                     {pending.map((item) => (
                         <div

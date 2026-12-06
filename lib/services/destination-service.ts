@@ -327,7 +327,7 @@ async function getUmkmCoverageRows(): Promise<UmkmCoverageRow[]> {
             rating: true,
             reviewCount: true,
             category: true,
-            images: true,
+            images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
             certifications: true,
         },
     });

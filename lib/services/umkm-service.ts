@@ -234,7 +234,7 @@ export async function getPaginatedUmkms(
                 },
                 include: {
                     category: true,
-                    images: true,
+                    images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
                     certifications: {
                         orderBy: { createdAt: "asc" },
                         include: {
@@ -265,7 +265,7 @@ export async function getUmkms(scope?: "admin" | "public") {
         },
         include: {
             category: true,
-            images: true,
+            images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
             certifications: {
                 orderBy: { createdAt: "asc" },
                 include: {
@@ -293,7 +293,7 @@ export async function getUmkm(id: string, scope?: "admin" | "public") {
         },
         include: {
             category: true,
-            images: true,
+            images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
             umkmHalalFacilities: {
                 include: { facility: true },
             },
@@ -380,7 +380,7 @@ export async function createUmkm(
         },
         include: {
             category: true,
-            images: true,
+            images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
             umkmHalalFacilities: {
                 include: { facility: true },
             },
@@ -466,7 +466,7 @@ export async function updateUmkm(
             },
             include: {
                 category: true,
-                images: true,
+                images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
                 umkmHalalFacilities: {
                     include: { facility: true },
                 },
@@ -524,7 +524,7 @@ export async function getUmkmDetail(idOrSlug: string, scope?: "admin" | "public"
         },
         include: {
             category: true,
-            images: true,
+            images: { orderBy: [{ isPrimary: "desc" }, { createdAt: "asc" }] },
             umkmHalalFacilities: {
                 include: {
                     facility: true,

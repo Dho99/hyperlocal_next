@@ -95,10 +95,11 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                 initialData?.longitude != null
                     ? Number(initialData.longitude)
                     : null,
+            // Foto utama di urutan pertama: form & service memperlakukan index 0 sebagai utama
             images:
-                initialData?.images?.map((img) => ({
-                    imageUrl: img.imageUrl,
-                })) || [],
+                [...(initialData?.images ?? [])]
+                    .sort((a, b) => Number(!!b.isPrimary) - Number(!!a.isPrimary))
+                    .map((img) => ({ imageUrl: img.imageUrl })),
             facilityIds:
                 initialData?.facilities?.map((f) => f.facilityId) || [],
             certification: existingCertification
@@ -844,6 +845,7 @@ export function UmkmForm({ initialData, categories, redirectTo }: UmkmFormProps)
                             <ImageDropzone
                                 folder="umkm"
                                 multiple={true}
+                                selectablePrimary
                                 maxFiles={3}
                                 value={(form.watch("images") ?? []).map(
                                     (img) => img.imageUrl,
